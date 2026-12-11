@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سياسة الخصوصية — الورد اليومي</title>
+<meta name="theme-color" content="#0D3B2E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .doc{max-width:680px;margin:0 auto;padding:26px 20px 60px;line-height:1.95}
+  .doc h1{font-size:27px;margin-bottom:6px}
+  .doc .updated{color:var(--muted);font-size:12.5px;margin-bottom:22px}
+  .doc h2{font-size:19px;margin:26px 0 8px;color:var(--green)}
+  html[data-theme="dark"] .doc h2{color:var(--gold-2)}
+  .doc p,.doc li{font-size:14.5px;color:var(--ink-soft)}
+  .doc ul{padding-inline-start:20px;margin:8px 0}
+  .doc a{color:var(--green-3)}
+  html[data-theme="dark"] .doc a{color:var(--gold-2)}
+  .back{display:inline-flex;align-items:center;gap:6px;margin-bottom:16px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="doc">
+  <a class="back" href="./">← رجوع للورد اليومي</a>
+  <h1>سياسة الخصوصية</h1>
+  <p class="updated">آخر تحديث: ١١ ديسمبر ٢٠٢٦</p>
+
+  <p>«الورد اليومي» صفحة قرآن وأذكار، وهدفها إن الورد يبقى سهل. الصفحة تشتغل من غير حساب، ولو حبيت تسجّل الدخول فده اختياري تمامًا وبيستخدم بس لمزامنة وردك بين أجهزتك.</p>
+
+  <h2>إيه اللي بنحفظه</h2>
+  <ul>
+    <li><b>من غير حساب:</b> عدّاد الأذكار وتقدّمك في الورد بيتحفظوا في متصفح جهازك (التخزين المحلي) فقط. مش بيتبعتوا لأي مكان.</li>
+    <li><b>لو سجّلت الدخول:</b> بنحفظ بريدك الإلكتروني (أو معرّف حساب جوجل/فيسبوك)، وعدّاد الأذكار، وصفحات الورد اللي خلّصتها، وتواريخها — عشان تفتح من أي جهاز وتلاقي نفس الأرقام.</li>
+    <li>بنحفظ أحداث مجهولة الهوية للإحصائيات العامة: «في يوم كذا كذا واحد قرأ» و«كذا واحد ختم الجزء» — من غير اسم ولا بريد ولا أي بيانات شخصية.</li>
+  </ul>
+
+  <h2>إيه اللي مش بنعمله</h2>
+  <ul>
+    <li>مفيش إعلانات، ومفيش بيع بيانات، ومفيش مشاركة مع أطراف تالتة غير مزوّد الاستضافة وقاعدة البيانات اللي بنحتاجهم لتشغيل الخدمة.</li>
+    <li>مش بنقرأ جهات اتصالك ولا رسايلك ولا ملفاتك، ولا بنطلب أي صلاحية زيادة عن الاسم والبريد عند تسجيل الدخول.</li>
+    <li>مفيش تتبّع لتحديد موقعك. مواقيت الصلاة بتتحسب على الجهاز حسب المدينة اللي تختارها.</li>
+  </ul>
+
+  <h2>الأذونات اللي بنطلبها</h2>
+  <ul>
+    <li><b>جوجل/فيسبوك:</b> الاسم والبريد الإلكتروني فقط، لإنشاء حسابك.</li>
+    <li><b>وضع الورد:</b> إبقاء الشاشة صاحية أثناء القراءة، وده بيشتغل على جهازك فقط.</li>
+  </ul>
+
+  <h2>مدة الاحتفاظ وحذف البيانات</h2>
+  <ul>
+    <li>تقدر تحذف بياناتك في أي وقت: من داخل الصفحة (مسح البيانات من الإعدادات) أو بمراسلتنا ونحذف حسابك وكل سجلاته خلال ٧ أيام.</li>
+    <li>لو مسحت بيانات المتصفح من غير حساب، بتضيع معاها — عشان كده الحساب مفيد للمزامنة.</li>
+  </ul>
+
+  <h2>الأطفال</h2>
+  <p>الصفحة مناسبة لكل الأعمار ومش بتجمع أي بيانات عن الأطفال تحديدًا. لو ولي أمر عايز يحذف حساب طفل، يراسلنا ونحذفه.</p>
+
+  <h2>التواصل</h2>
+  <p>لأي سؤال عن الخصوصية أو طلب حذف بيانات: <a href="mailto:jzh2ld@mail.instinct.com">jzh2ld@mail.instinct.com</a></p>
+
+  <p class="updated">بنحدّث السياسة دي لو الخدمة اتغيّرت، والتاريخ فوق بيتغيّر معاها.</p>
+</div>
+<script>
+  try {
+    var s = JSON.parse(localStorage.getItem('ward.settings.v1') || '{}');
+    var t = s.theme || 'auto';
+    var dark = t === 'dark' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  } catch (e) {}
+</script>
+</body>
+</html>
