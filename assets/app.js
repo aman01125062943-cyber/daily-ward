@@ -291,7 +291,8 @@
           if (t.e) inner += '<span class="end" data-a="' + t.v + '">' + t.t + '</span>';
           else inner += '<span class="w" data-a="' + t.v + '">' + t.t + '</span>';
         });
-        slots[l.ln] = '<div class="line">' + inner + '</div>';
+        var nWords = l.tokens.filter(function (t) { return !t.e; }).length;
+        slots[l.ln] = '<div class="line' + (nWords <= 4 ? ' short' : '') + '">' + inner + '</div>';
       }
     });
     var html = '';
