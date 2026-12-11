@@ -390,32 +390,28 @@
     if (stageW <= 0 || stageH <= 0) return;
     var lines = $('.lines', page);
     var used = $$('.line', page).filter(function (l) { return !l.classList.contains('empty'); });
-    var n = Math.max(used.length, 1);
-    var slotH = (stageH - 24) / n;
+    if (!used.length) return;
+    var slotH = (stageH - 24) / used.length;
     var scale = settings.fontScale || 1;
     var REF = 100;
     lines.style.fontSize = REF + 'px';
     used.forEach(function (l) { l.style.fontSize = ''; });
-    var fits = [];
-    used.forEach(function (l) {
+    var target = used.map(function (l) {
       var sum = 0;
       for (var i = 0; i < l.children.length; i++) sum += l.children[i].getBoundingClientRect().width;
       var availW = l.clientWidth || (stageW - 24);
-      var need = sum > 0 ? REF * availW / sum : REF;
-      fits.push(Math.min(need, slotH / 1.24));
+      var byW = sum > 0 ? REF * availW / sum : REF;
+      return Math.min(byW, slotH / 1.24);
     });
-    var sorted = fits.slice().sort(function (a, b) { return a - b; });
-    var median = sorted[Math.floor(sorted.length / 2)];
-    var base = Math.min(sorted[sorted.length - 1], median * 1.12) * scale;
-    base = Math.max(9, Math.min(base, 70));
+    var minT = Math.min.apply(null, target);
+    var r = Math.max(0.6, Math.min(0.9, 0.86 / scale));
+    var base = Math.min(minT / r, 70);
+    base = Math.max(9, base);
     lines.style.fontSize = base.toFixed(2) + 'px';
-    used.forEach(function (l) {
-      var sum = 0;
-      for (var k = 0; k < l.children.length; k++) sum += l.children[k].getBoundingClientRect().width;
-      var availW = l.clientWidth || (stageW - 24);
-      if (sum > availW * 1.002) {
-        var need = base * availW / sum;
-        l.style.fontSize = Math.max(base * 0.78, need).toFixed(2) + 'px';
+    used.forEach(function (l, i) {
+      var t = target[i];
+      if (t < base - 0.05) {
+        l.style.fontSize = Math.max(r * base, t).toFixed(2) + 'px';
       } else {
         l.style.fontSize = '';
       }
