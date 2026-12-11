@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/AmiriQuran-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IBMPlexSansArabic-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/app.css?v=37">
+<link rel="stylesheet" href="assets/app.css?v=39">
 </head>
 <body>
 
@@ -59,8 +59,19 @@
       </div>
     </div>
 
+    <button class="juz-pick" id="juzPickCard">
+      <span class="jp-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5v-13Z" stroke="currentColor" stroke-width="1.5"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5A1.5 1.5 0 0 0 20 18.5v-13Z" stroke="currentColor" stroke-width="1.5"/></svg>
+      </span>
+      <span class="jp-main">
+        <span class="jp-title" id="juzPickTitle">اختار جزء من ١ لـ٣٠</span>
+        <span class="jp-sub" id="juzPickSub">تفتح أي جزء في أي وقت — ورد النهاردة بيفضل زي ما هو</span>
+      </span>
+      <span class="jp-cta" id="juzPickCta">اختار</span>
+    </button>
+
     <div class="section-head">
-      <h3>أنصبة اليوم</h3>
+      <h3 id="portionsTitle">أنصبة اليوم</h3>
       <span class="hint" id="portionHint">—</span>
     </div>
     <div id="portions" class="portions"></div>
@@ -204,6 +215,16 @@
 </div>
 
 <!-- ============ LOCK OVERLAY ============ -->
+<div id="juzSheet" class="sheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-grip"></div>
+    <h3>اختار الجزء</h3>
+    <p class="juz-note">الجزء اللي تختاره بيتقسم على الصلوات الخمس زي ورد النهاردة بالظبط، ومش بيغيّر دورة اليوم.</p>
+    <div class="juz-grid" id="juzGrid"></div>
+    <button class="btn ghost" id="btnJuzToday" style="width:100%;margin-top:12px">رجوع لورد النهاردة</button>
+  </div>
+</div>
+
 <div id="modeSheet" class="sheet" hidden>
   <div class="sheet-panel">
     <div class="sheet-grip"></div>
@@ -308,7 +329,7 @@
 
 <script src="assets/config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="assets/prayer.js?v=37"></script>
-<script src="assets/app.js?v=37"></script>
+<script src="assets/prayer.js?v=39"></script>
+<script src="assets/app.js?v=39"></script>
 </body>
 </html>
