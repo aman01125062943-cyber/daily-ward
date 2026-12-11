@@ -595,7 +595,7 @@
       items.forEach(function (it, i) {
         if (perDhikr[it.id]) segs.push({ label: it.short, value: perDhikr[it.id], color: PALETTE[(i + 1) % PALETTE.length] });
       });
-      body.innerHTML = donutCard(segs, totalAyahs + totalDhikr, 'إجمالي العبادات', 'آية وذكر') + listRows(segs, totalAyahs + totalDhikr);
+      body.innerHTML = donutCard(segs, totalAyahs + totalDhikr, 'إجمالي العبادات', 'لكل ذكر وآية') + listRows(segs, totalAyahs + totalDhikr);
     } else if (statsTab === 'quran') {
       var perDay = keys.map(function (k) { return { k: k, v: (log[k] && log[k].ayahs) || 0 }; });
       segs = perDay.filter(function (x) { return x.v > 0; }).map(function (x, i) {
