@@ -868,8 +868,29 @@
   }
 
   /* ---------------- boot ---------------- */
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      var w = activeWard();
+      var j = juzForDate(w.date);
+      var urls = ['data/juz/' + pad(j, 2) + '.json'];
+      if (j < 30) urls.push('data/juz/' + pad(j + 1, 2) + '.json');
+      for (var i = 0; i < 4; i++) {
+        var img = ((j + i - 1) % 10) + 1;
+        urls.push('img/ward-' + pad(img, 2) + '.jpg');
+      }
+      var send = function () {
+        var sw = navigator.serviceWorker.controller || (reg && reg.active);
+        if (sw) sw.postMessage({ type: 'prefetch-juz', urls: urls });
+      };
+      if (navigator.serviceWorker.controller) send();
+      else navigator.serviceWorker.addEventListener('controllerchange', send, { once: true });
+    }).catch(function () {});
+  }
+
   function boot() {
     bind();
+    registerSW();
     loadIndex().then(function () {
       return loadAdhkar();
     }).then(function () {
