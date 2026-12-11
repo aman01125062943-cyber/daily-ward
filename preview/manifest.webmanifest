@@ -1,0 +1,13 @@
+{
+  "name": "الورد اليومي",
+  "short_name": "الورد",
+  "description": "جزء كل يوم مقسوم على الصلوات الخمس، بصفحات المصحف، مع الأذكار وعدّادها.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FBF7EE",
+  "theme_color": "#0D3B2E",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
