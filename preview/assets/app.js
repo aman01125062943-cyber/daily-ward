@@ -414,7 +414,7 @@
       for (var i = 0; i < n; i++) sum += l.children[i].getBoundingClientRect().width;
       sum += 0.16 * REF * Math.max(0, n - 1);
       var availW = l.clientWidth || (stageW - 24);
-      var byW = sum > 0 ? REF * availW / sum : REF;
+      var byW = sum > 0 ? 0.97 * REF * availW / sum : REF;
       return Math.min(byW, slotH / 1.24);
     });
     var minT = Math.min.apply(null, target);
