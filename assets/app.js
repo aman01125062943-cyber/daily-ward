@@ -27,6 +27,7 @@
   /* ---------------- helpers ---------------- */
   var AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
   function arNum(n) { return String(n).replace(/[0-9]/g, function (d) { return AR_DIGITS[+d]; }); }
+  function fmtT(m) { return arNum(Prayer.fmt(m)); }
   function pad(n, l) { n = String(n); while (n.length < l) n = '0' + n; return n; }
   function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
   function addDays(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
@@ -204,7 +205,7 @@
         '<span class="p-ico"><svg viewBox="0 0 24 24" fill="none">' + PRAYER_ICONS[pr.key] + '</svg></span>' +
         '<span class="p-main">' +
           '<span class="p-title">' + pr.label + (done ? ' <svg viewBox="0 0 24 24" width="15" height="15" fill="none"><path d="M5 12.5 10 17.5 19 7" stroke="#1F6B45" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '') + '</span>' +
-          '<span class="p-sub">' + (at ? Prayer.fmt(at) : '—') + ' · صفحة ' + arNum(p.p1) + '–' + arNum(p.p2) + ' · ' + arNum(p.pages) + ' صفحة</span>' +
+          '<span class="p-sub">' + (at != null ? fmtT(at) : '—') + ' · صفحة ' + arNum(p.p1) + '–' + arNum(p.p2) + ' · ' + arNum(p.pages) + ' صفحة</span>' +
         '</span>' +
         '<span class="p-state ' + chip + '">' + state + '</span>';
       el.onclick = function () {
@@ -227,7 +228,7 @@
     var ms = at != null ? (at - Prayer.nowMinutes(city().tz)) * 60000 : 0;
     var h = Math.floor(ms / 3600000), m = Math.round((ms % 3600000) / 60000);
     $('#lockTitle').textContent = 'نصيب ' + pr.label + ' لسه مقفول';
-    $('#lockTimer').textContent = at ? 'يفتح ' + Prayer.fmt(at) : '';
+    $('#lockTimer').textContent = at != null ? 'يفتح ' + fmtT(at) : '';
     $('#lockBody').innerHTML =
       '<div style="text-align:center;padding:26px 10px">' +
       '<div style="font-family:Amiri,serif;font-size:23px;color:#F3E8D2;margin-bottom:10px">' +
@@ -323,24 +324,20 @@
   }
 
   function fitPage(page) {
-    var wrap = page.parentNode.parentNode; /* .mushaf-wrap */
-    var w = wrap.clientWidth - 24 - 24, h = wrap.clientHeight - 16;
-    if (w <= 0 || h <= 0) return;
-    var fs = Math.min(w / 25, h / 22);
-    fs = Math.max(11, Math.min(fs, 26));
+    var wrap = page.parentNode.parentNode;
+    var w = wrap.clientWidth - 24 - 20;
+    if (w <= 0) return;
     var lines = $('.lines', page);
+    var fs = Math.max(12, Math.min(w / 19.5, 26));
     lines.style.fontSize = fs + 'px';
-    var lh = Math.max(fs * 1.28, (lines.clientHeight || h) / 15);
-    $$('.line', page).forEach(function (l) { l.style.lineHeight = lh + 'px'; });
-    /* shrink until no line overflows */
     var guard = 0;
-    while (guard++ < 12) {
+    while (guard++ < 14) {
       var over = 0;
       $$('.line', page).forEach(function (l) {
         if (l.scrollWidth > l.clientWidth + 1) over = Math.max(over, l.scrollWidth / Math.max(l.clientWidth, 1));
       });
-      if (over <= 1.005) break;
-      fs = Math.max(10, fs / (over * 1.02));
+      if (over <= 1.01) break;
+      fs = Math.max(9.5, fs / (over * 1.015));
       lines.style.fontSize = fs + 'px';
     }
   }
@@ -649,7 +646,7 @@
       lat: c.lat, lng: c.lng, tz: c.tz, method: $('#selMethod').value
     });
     $('#timesPreview').innerHTML = PRAYERS.map(function (p) {
-      return '<div><b>' + p.name + '</b>' + Prayer.fmt(t[p.key]) + '</div>';
+      return '<div><b>' + p.name + '</b>' + (t[p.key] != null ? fmtT(t[p.key]) : '—') + '</div>';
     }).join('');
   }
 
