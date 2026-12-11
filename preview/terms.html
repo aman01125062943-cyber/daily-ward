@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شروط الاستخدام — الورد اليومي</title>
+<meta name="theme-color" content="#0D3B2E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .doc{max-width:680px;margin:0 auto;padding:26px 20px 60px;line-height:1.95}
+  .doc h1{font-size:27px;margin-bottom:6px}
+  .doc .updated{color:var(--muted);font-size:12.5px;margin-bottom:22px}
+  .doc h2{font-size:19px;margin:26px 0 8px;color:var(--green)}
+  html[data-theme="dark"] .doc h2{color:var(--gold-2)}
+  .doc p,.doc li{font-size:14.5px;color:var(--ink-soft)}
+  .doc ul{padding-inline-start:20px;margin:8px 0}
+  .doc a{color:var(--green-3)}
+  html[data-theme="dark"] .doc a{color:var(--gold-2)}
+  .back{display:inline-flex;align-items:center;gap:6px;margin-bottom:16px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="doc">
+  <a class="back" href="./">← رجوع للورد اليومي</a>
+  <h1>شروط الاستخدام</h1>
+  <p class="updated">آخر تحديث: ١١ ديسمبر ٢٠٢٦</p>
+
+  <h2>الخدمة</h2>
+  <p>«الورد اليومي» صفحة مجانية بتساعدك تقرأ جزء من القرآن كل يوم مقسّم على الصلوات الخمس، ومعاها أذكار وعدّاد وإحصائيات ليك. الاستخدام مجاني بالكامل، ومفيش أي اشتراك مدفوع ولا إعلانات.</p>
+
+  <h2>الاستخدام المقبول</h2>
+  <ul>
+    <li>تستخدم الصفحة للورد والذكر الشخصي أو للمشاركة مع غيرك باللينك.</li>
+    <li>ممنوع محاولة تعطيل الخدمة أو الضغط عليها بطرق آلية مفرطة، أو استخدامها في أي غرض مخالف للقانون.</li>
+    <li>لو عندك حساب، أنت مسؤول عن سرية بيانات الدخول بتاعتك.</li>
+  </ul>
+
+  <h2>المحتوى</h2>
+  <ul>
+    <li>نص القرآن الكريم بالرسم العثماني حسب مصحف المدينة، والتلاوة بصوت الشيخ محمد صديق المنشاوي رحمه الله.</li>
+    <li>لو لاحظت أي خطأ في النص، بلّغنا عليه فورًا وهنراجعه ونصلّحه. النص المرجعي هو المصحف المطبوع.</li>
+    <li>مواقيت الصلاة محسوبة فلكيًا على الجهاز، وقد تختلف بدقائق عن تقويم مسجدك — اعتمد على أذان مسجدك.</li>
+  </ul>
+
+  <h2>الخدمة «كما هي»</h2>
+  <p>بنحاول إن كل حاجة تشتغل صح دايمًا، لكن الخدمة مقدّمة «كما هي» من غير ضمانات. مش مسؤولين عن أي انقطاع في النت أو المتصفح أو خلاف ذلك. الورد نفسه شغال من غير نت بعد أول فتح.</p>
+
+  <h2>التغييرات</h2>
+  <p>ممكن نطوّر الصفحة أو نضيف ميزات، وممكن نوقف خدمة المزامنة أو الحسابات لو اقتضى الأمر، مع الحفاظ على إن الورد نفسه يفضل شغال. أي تغيير جوهري هنعلن عنه على الصفحة.</p>
+
+  <h2>التواصل</h2>
+  <p>لأي استفسار: <a href="mailto:jzh2ld@mail.instinct.com">jzh2ld@mail.instinct.com</a></p>
+</div>
+<script>
+  try {
+    var s = JSON.parse(localStorage.getItem('ward.settings.v1') || '{}');
+    var t = s.theme || 'auto';
+    var dark = t === 'dark' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  } catch (e) {}
+</script>
+</body>
+</html>
