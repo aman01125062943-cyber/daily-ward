@@ -1249,7 +1249,7 @@
       '<div class="lb-list">' + list + '</div>' +
       (myRank ? '<div class="lb-mine-bar">دورك: ' + arNum(myRank) + ' من ' + arNum(total) + ' — ' + lbValueLabel(track, mineRow ? mineRow.value : 0) + '</div>' : '') +
       '<p class="lb-note">' + (total === 1
-        ? 'لسه مفيش حد تاني في القائمة. أول ما قاعدة البيانات المشتركة تشتغل، باقي المسجلين هيظهروا هنا بنفس الشكل.'
+        ? 'لسه مفيش حد تاني في القائمة. اسمك هيظهر هنا أول ما تبدأ، والترتيب بيتحدّث مع كل نصيب وذكر.'
         : 'الترتيب بيتحدّث مع كل نصيب وذكر.') + '</p>';
     wireLbTracks();
   }
