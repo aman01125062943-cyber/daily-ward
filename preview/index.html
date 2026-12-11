@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/AmiriQuran-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IBMPlexSansArabic-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/app.css?v=10">
+<link rel="stylesheet" href="assets/app.css?v=12">
 </head>
 <body>
 
@@ -221,6 +221,14 @@
       <span>افتح كل الأنصبة الآن<small>للتجربة أو لو مش عايز تلتزم بالمواعيت</small></span>
       <input type="checkbox" id="chkOverride">
     </label>
+    <div class="field backup-field">
+      <span>نسخة احتياطية<small>وردك وأذكارك على الجهاز ده بس. انقلهم لجهاز تاني بملف واحد، من غير حساب.</small></span>
+      <div class="backup-row">
+        <button class="btn ghost sm" id="btnExport">صدّر</button>
+        <button class="btn ghost sm" id="btnImport">استورد</button>
+        <input type="file" id="fileImport" accept="application/json,.json" hidden>
+      </div>
+    </div>
     <div class="times-preview" id="timesPreview"></div>
     <button class="btn primary wide" id="btnCloseSheet">تم</button>
   </div>
@@ -228,7 +236,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="assets/prayer.js?v=10"></script>
-<script src="assets/app.js?v=10"></script>
+<script src="assets/prayer.js?v=12"></script>
+<script src="assets/app.js?v=12"></script>
 </body>
 </html>
