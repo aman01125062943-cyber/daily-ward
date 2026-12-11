@@ -1097,17 +1097,119 @@
     }
   }
 
+  var lbTrack = 'khatma';
+
+  function myRangeTotals(days) {
+    var keys = rangeKeys(days), portions = 0, dhikr = 0, ayahs = 0;
+    keys.forEach(function (k) {
+      var d = log[k];
+      if (!d) return;
+      portions += (d.done || []).length;
+      ayahs += d.ayahs || 0;
+      Object.keys(d.adhkar || {}).forEach(function (id) { dhikr += d.adhkar[id] || 0; });
+    });
+    return { portions: portions, dhikr: dhikr, ayahs: ayahs };
+  }
+
+  function leaderboardRows(track) {
+    var rows = [];
+    if (!user || !user.sub) return rows;
+    var t = myRangeTotals(statsRange);
+    rows.push({
+      id: user.sub,
+      name: user.name || 'أنا',
+      given: user.given || '',
+      picture: user.picture || '',
+      me: true,
+      value: track === 'khatma' ? t.portions : t.dhikr,
+      extra: track === 'khatma' ? (arNum(t.ayahs) + ' آية') : ''
+    });
+    rows.sort(function (a, b) { return b.value - a.value; });
+    return rows;
+  }
+
+  function lbValueLabel(track, v) {
+    if (track === 'khatma') return arNum(v) + ' نصيب';
+    return arNum(v) + ' ذكر';
+  }
+
   function renderLeaderboard() {
     var host = $('#leaderboard');
     var hint = $('#lbHint');
     if (!host) return;
+    var track = lbTrack;
+    var rows = leaderboardRows(track);
+    var total = rows.length;
+    var myRank = 0;
+    rows.forEach(function (r, i) { if (r.me) myRank = i + 1; });
+
+    var head =
+      '<div class="lb-head">' +
+        '<div class="lb-tracks" id="lbTracks">' +
+          '<button data-track="khatma"' + (track === 'khatma' ? ' class="on"' : '') + '>الختمة</button>' +
+          '<button data-track="dhikr"' + (track === 'dhikr' ? ' class="on"' : '') + '>الذاكرين</button>' +
+        '</div>' +
+        (myRank ? '<span class="lb-mine">دورك: ' + arNum(myRank) + ' من ' + arNum(total) + '</span>' : '') +
+      '</div>';
+
     if (!user || !user.sub) {
       if (hint) hint.textContent = 'للمسجلين';
-      host.innerHTML = '<div class="lb-empty">الترتيب بيظهر للمسجلين بس، عشان يبقى حقيقي. سجّل بجوجل من الكارت اللي فوق.</div>';
+      host.innerHTML = head +
+        '<div class="lb-signin">' +
+          '<p>سجّل بجوجل عشان تدخل الترتيب ويبان دورك.</p>' +
+          '<div id="lbGsi" class="gsi-wrap"></div>' +
+          '<p class="lb-note" id="lbGsiNote">التسجيل اختياري — الورد والأذكار شغالين من غير حساب.</p>' +
+        '</div>';
+      wireLbTracks();
+      var ok = initGoogle();
+      if (ok) {
+        try { google.accounts.id.renderButton($('#lbGsi'), { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ar' }); }
+        catch (e) { ok = false; }
+      }
+      if (!ok) {
+        var n = $('#lbGsiNote');
+        if (n) n.textContent = 'زرار جوجل محتاج نت أول مرة — جرّب بعد ما النت يرجع.';
+      }
       return;
     }
-    if (hint) hint.textContent = 'قريب';
-    host.innerHTML = '<div class="lb-empty">محتاجين قاعدة بيانات مشتركة نستقبل فيها أرقام المسجلين. مش بنعرض أرقام مش حقيقية — أول ما تتوصل، مركزك هيظهر هنا.</div>';
+
+    if (hint) hint.textContent = track === 'khatma' ? 'الأنصبة المكتملة' : 'عدد الأذكار';
+    var list = rows.map(function (r, i) {
+      var rank = i + 1;
+      var cls = 'lb-row' + (r.me ? ' me' : '') + (rank === 1 ? ' first' : '');
+      var av = r.picture
+        ? '<img class="lb-av" src="' + r.picture + '" alt="" referrerpolicy="no-referrer">'
+        : '<span class="lb-av ph">' + (r.given || r.name || '؟').slice(0, 1) + '</span>';
+      return '<div class="' + cls + '">' +
+          '<span class="lb-rank">' + arNum(rank) + '</span>' +
+          av +
+          '<span class="lb-name">' + (r.name || 'أنا') +
+            (rank === 1 ? '<span class="lb-crown">الأول</span>' : '') +
+            (r.me ? '<span class="lb-you">أنت</span>' : '') +
+          '</span>' +
+          '<span class="lb-val">' + lbValueLabel(track, r.value) + (r.extra ? '<small>' + r.extra + '</small>' : '') + '</span>' +
+        '</div>';
+    }).join('');
+
+    var mineRow = rows[myRank - 1];
+    host.innerHTML = head +
+      '<div class="lb-list">' + list + '</div>' +
+      (myRank ? '<div class="lb-mine-bar">دورك: ' + arNum(myRank) + ' من ' + arNum(total) + ' — ' + lbValueLabel(track, mineRow ? mineRow.value : 0) + '</div>' : '') +
+      '<p class="lb-note">' + (total === 1
+        ? 'لسه مفيش حد تاني في القائمة. أول ما قاعدة البيانات المشتركة تشتغل، باقي المسجلين هيظهروا هنا بنفس الشكل.'
+        : 'الترتيب بيتحدّث مع كل نصيب وذكر.') + '</p>';
+    wireLbTracks();
+  }
+
+  function wireLbTracks() {
+    var t = $('#lbTracks');
+    if (!t) return;
+    $$('#lbTracks button').forEach(function (b) {
+      b.onclick = function () {
+        lbTrack = b.getAttribute('data-track');
+        renderLeaderboard();
+      };
+    });
   }
 
   /* ---------------- stats ---------------- */
