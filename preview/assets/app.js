@@ -293,7 +293,8 @@
           l.tokens.forEach(function (t) { if (t.e && R.ayahs.indexOf(t.v) < 0) R.ayahs.push(t.v); });
         });
       });
-      renderPage(0, 'next');
+      if (readMode() === 'follow') setFollowLayout(true);
+      else renderPage(0, 'next');
       updateReaderChrome();
       if (juz < 30) loadJuz(juz + 1).catch(function () {});
     }).catch(function (err) {
@@ -352,20 +353,14 @@
     }).catch(function () { QUARTER = {}; return QUARTER; });
   }
 
-  function renderPage(dir, animate) {
-    var pg = R.pages[R.idx];
-    if (!pg) return;
-    var stage = $('#mushafStage');
+  function buildPageEl(pg) {
     var page = document.createElement('div');
-    page.className = 'page' + (animate ? (dir === 'prev' ? ' enter-prev' : ' enter-next') : '');
+    page.className = 'page';
     var juzName = 'الجزء ' + JUZ_NAMES[R.juz - 1];
     page.innerHTML =
       '<div class="page-head"><span>' + juzName + '</span><span class="pg-juz">' + surahName(+pg.from.split(':')[0]) + '</span></div>' +
       '<div class="lines">' + pageLinesHTML(pg) + '</div>' +
       '<div class="page-foot"><span>' + arNum(pg.p) + '</span></div>';
-    var old = $$('.page', stage);
-    stage.appendChild(page);
-    fitPage(page);
     if (QUARTER) {
       var seen = {};
       $$('.w', page).forEach(function (el) {
@@ -388,14 +383,51 @@
         if (head) head.appendChild(chip);
       }
     }
+    return page;
+  }
+
+  function renderPage(dir, animate) {
+    var pg = R.pages[R.idx];
+    if (!pg) return;
+    var stage = $('#mushafStage');
+    var page = buildPageEl(pg);
+    if (animate) page.className += (dir === 'prev' ? ' enter-prev' : ' enter-next');
+    var old = $$('.page', stage);
+    stage.appendChild(page);
+    fitPage(page);
     if (old.length) {
+      old.forEach(function (o) { o.classList.add('gone'); });
       setTimeout(function () { old.forEach(function (o) { o.remove(); }); }, 430);
     }
-    if (old.length) { old.forEach(function (o) { o.classList.add('gone'); }); }
     if (R.playing || WM.running) highlightCurrent();
     if (R.idx > R.maxIdx) R.maxIdx = R.idx;
     if (isToday(R.day || new Date())) markRead(pg);
     updateReaderChrome();
+  }
+
+  /* continuous column used by the auto-scroll mode */
+  function renderAllPages() {
+    var stage = $('#mushafStage'), wrap = $('#mushafWrap');
+    if (!stage || !wrap) return;
+    stage.innerHTML = '';
+    var h = wrap.clientHeight;
+    R.pages.forEach(function (pg) {
+      var page = buildPageEl(pg);
+      stage.appendChild(page);
+      page.style.height = h + 'px';
+      fitPage(page);
+    });
+    stage.style.height = (R.pages.length * (h + 12)) + 'px';
+  }
+
+  function centerWord(el) {
+    var wrap = $('#mushafWrap');
+    if (!wrap || !el) return;
+    var wr = wrap.getBoundingClientRect(), r = el.getBoundingClientRect();
+    var delta = r.top - (wr.top + wr.height * 0.42);
+    if (Math.abs(delta) < wr.height * 0.12) return;
+    try { wrap.scrollTo({ top: wrap.scrollTop + delta, behavior: 'smooth' }); }
+    catch (e) { wrap.scrollTop = wrap.scrollTop + delta; }
   }
 
   function fitPage(page) {
@@ -455,6 +487,14 @@
   }
 
   function goPage(delta) {
+    if (readMode() === 'follow') {
+      var wrap = $('#mushafWrap');
+      if (!wrap) return;
+      var h = wrap.clientHeight + 12;
+      try { wrap.scrollTo({ top: wrap.scrollTop + delta * h, behavior: 'smooth' }); }
+      catch (e) { wrap.scrollTop = wrap.scrollTop + delta * h; }
+      return;
+    }
     var next = R.idx + delta;
     if (next < 0 || next >= R.pages.length) return;
     R.idx = next;
@@ -524,6 +564,7 @@
     if (!k) return;
     $('#playerAyah').textContent = 'آية ' + arNum(+k.split(':')[1]);
     /* jump to the page that holds this ayah */
+    if (readMode() === 'follow') { buildPlan(k); paintWord(0); return; }
     for (var i = 0; i < R.pages.length; i++) {
       var has = R.pages[i].lines.some(function (l) {
         return l.kind === 'text' && l.tokens.some(function (t) { return t.v === k; });
@@ -537,6 +578,7 @@
   /* ---------------- reading modes ---------------- */
   var MODES = {
     recite: { label: 'تلاوة بالصوت', desc: 'الشيخ بيقرا والكلمة بتنوّر معاه', audio: true },
+    follow: { label: 'تلاوة + تمرير تلقائي', desc: 'الصفحة بتطلع لفوق لوحدها والكلمة في نص الشاشة', audio: true },
     silent: { label: 'تظليل صامت', desc: 'من غير صوت، بسرعة قراءة هادية', audio: false },
     mushaf: { label: 'وضع المصحف', desc: 'تقليب بالسحب، من غير صوت ولا تظليل', audio: false }
   };
@@ -579,6 +621,7 @@
     var o = WM.words[i];
     if (!o) return;
     o.el.classList.add('cur');
+    if (readMode() === 'follow') centerWord(o.el);
   }
 
   var SEG = {};
@@ -633,15 +676,34 @@
     WM.words = []; WM.k = null; WM.i = 0;
   }
 
+  function setFollowLayout(on) {
+    var rd = $('#reader');
+    if (!rd) return;
+    rd.classList.toggle('scrollmode', !!on);
+    var wrap = $('#mushafWrap'), stage = $('#mushafStage');
+    if (on) {
+      renderAllPages();
+      var k = R.ayahs[R.qi];
+      var el = k ? wordsOf(k)[0] : null;
+      if (el) centerWord(el);
+    } else {
+      if (stage) { stage.style.height = ''; stage.innerHTML = ''; }
+      if (wrap) wrap.scrollTop = 0;
+      renderPage(0, 'next');
+    }
+  }
+
   function applyReadMode(m) {
     if (!MODES[m]) return;
+    var wasFollow = readMode() === 'follow';
     settings.readMode = m;
     saveSettings();
-    if (m !== 'recite') pauseAudio();
+    if (m !== 'recite' && m !== 'follow') pauseAudio();
     if (m !== 'silent') silentStop();
+    if ((m === 'follow') !== wasFollow) setFollowLayout(m === 'follow');
     if (m === 'mushaf') { clearHighlights(); toast('وضع المصحف — اسحب لتقليب الصفحة'); }
     else {
-      if (!WM.k || m === 'silent') highlightCurrent();
+      if (!WM.k || m === 'silent' || m === 'follow') highlightCurrent();
       toast(MODES[m].label + ' — شغّل من الزرار اللي تحت');
     }
   }
@@ -699,7 +761,7 @@
 
   audio.addEventListener('timeupdate', function () {
     if (!audio.duration) return;
-    if (readMode() === 'recite') karaoke();
+    if (readMode() === 'recite' || readMode() === 'follow') karaoke();
     $('#playerSeek').style.width = ((audio.currentTime / audio.duration) * 100).toFixed(1) + '%';
     var left = Math.max(0, audio.duration - audio.currentTime);
     $('#playerTime').textContent = arNum(Math.floor(left / 60)) + ':' + arNum(pad(Math.floor(left % 60), 2));

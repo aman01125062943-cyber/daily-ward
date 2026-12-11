@@ -392,3 +392,9 @@ html[data-theme="dark"] .lb-empty{background:#152420;border-color:rgba(255,255,2
 .mode-list button.on .m-check{opacity:1}
 html[data-theme="dark"] .mode-list button{border-color:rgba(255,255,255,.12);background:rgba(255,255,255,.04)}
 html[data-theme="dark"] .mode-list button.on{border-color:rgba(210,167,92,.7);background:rgba(210,167,92,.14)}
+
+/* ===== auto-scroll (follow) mode: continuous column ===== */
+.reader.scrollmode .mushaf-wrap{overflow-y:auto;overflow-x:hidden;perspective:none;-webkit-overflow-scrolling:touch;scroll-behavior:smooth}
+.reader.scrollmode .mushaf-stage{position:static;inset:auto;display:block;height:auto}
+.reader.scrollmode .page{position:relative;inset:auto;margin:0 0 12px;transform:none!important;animation:none!important}
+.reader.scrollmode .page:last-child{margin-bottom:0}
