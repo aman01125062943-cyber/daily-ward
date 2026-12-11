@@ -10,7 +10,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'auto', sound: true, fontScale: 1.15 }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'auto', sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1 }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -305,6 +305,7 @@
   function closeReader() {
     exitLock();
     pauseAudio();
+    silentStop();
     $('#reader').hidden = true;
     document.body.style.overflow = '';
     renderHome();
@@ -390,7 +391,8 @@
     if (old.length) {
       setTimeout(function () { old.forEach(function (o) { o.remove(); }); }, 430);
     }
-    if (R.playing) highlightCurrent();
+    if (old.length) { old.forEach(function (o) { o.classList.add('gone'); }); }
+    if (R.playing || WM.running) highlightCurrent();
     if (R.idx > R.maxIdx) R.maxIdx = R.idx;
     if (isToday(R.day || new Date())) markRead(pg);
     updateReaderChrome();
@@ -492,6 +494,9 @@
   var startedOnce = false, wasPaused = false;
   function toggleAudio() {
     if (!R.ayahs.length) return;
+    var m = readMode();
+    if (m === 'mushaf') { toast('وضع المصحف من غير صوت — اختار «تلاوة بالصوت» من أوضاع القراءة'); return; }
+    if (m === 'silent') { if (WM.running) silentStop(); else silentStart(); return; }
     if (R.playing) { pauseAudio(); wasPaused = true; return; }
     if (!startedOnce || !wasPaused) {
       var pg = R.pages[R.idx];
@@ -514,20 +519,159 @@
   function highlightCurrent() {
     var k = R.ayahs[R.qi];
     $$('.w.cur, .end.cur').forEach(function (e) { e.classList.remove('cur'); });
+    paintAyah(k);
     if (!k) return;
-    $$('[data-a="' + k + '"]').forEach(function (e) { e.classList.add('cur'); });
     $('#playerAyah').textContent = 'آية ' + arNum(+k.split(':')[1]);
     /* jump to the page that holds this ayah */
     for (var i = 0; i < R.pages.length; i++) {
       var has = R.pages[i].lines.some(function (l) {
         return l.kind === 'text' && l.tokens.some(function (t) { return t.v === k; });
       });
-      if (has && i !== R.idx) { R.idx = i; renderPage('next', true); break; }
+      if (has && i !== R.idx) { R.idx = i; renderPage('next', true); return; }
     }
+    buildPlan(k);
+    paintWord(0);
+  }
+
+  /* ---------------- reading modes ---------------- */
+  var MODES = {
+    recite: { label: 'تلاوة بالصوت', desc: 'الشيخ بيقرا والكلمة بتنوّر معاه', audio: true },
+    silent: { label: 'تظليل صامت', desc: 'من غير صوت، بسرعة قراءة هادية', audio: false },
+    mushaf: { label: 'وضع المصحف', desc: 'تقليب بالسحب، من غير صوت ولا تظليل', audio: false }
+  };
+  function readMode() { return MODES[settings.readMode] ? settings.readMode : 'recite'; }
+
+  var WM = { k: null, words: [], i: 0, timer: null, running: false };
+
+  function stripTashkeel(s) {
+    return String(s).replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '');
+  }
+
+  function wordsOf(k) {
+    return $$('.page:not(.gone) .w[data-a="' + k + '"]');
+  }
+
+  function buildPlan(k) {
+    var els = wordsOf(k);
+    WM.k = k; WM.i = 0; WM.words = [];
+    if (!els.length) return false;
+    var arr = els.map(function (el) {
+      var t = stripTashkeel(el.textContent);
+      var letters = (t.match(/[\u0621-\u064A]/g) || []).length;
+      var pauses = (String(el.textContent).match(/[\u06D6-\u06ED]/g) || []).length;
+      return { el: el, w: Math.max(2, letters) + pauses * 2, at: 0 };
+    });
+    var total = arr.reduce(function (a, b) { return a + b.w; }, 0) || 1, acc = 0;
+    arr.forEach(function (o) { acc += o.w; o.at = acc / total; });
+    WM.words = arr;
+    return true;
+  }
+
+  function paintAyah(k) {
+    $$('.w.curAyah').forEach(function (e) { e.classList.remove('curAyah'); });
+    if (!k) return;
+    wordsOf(k).forEach(function (e) { e.classList.add('curAyah'); });
+  }
+
+  function paintWord(i) {
+    WM.words.forEach(function (o) { o.el.classList.remove('cur'); });
+    var o = WM.words[i];
+    if (!o) return;
+    o.el.classList.add('cur');
+  }
+
+  function karaoke() {
+    if (!audio.duration || !WM.words.length) return;
+    var f = audio.currentTime / audio.duration;
+    var i = WM.words.length - 1;
+    for (var j = 0; j < WM.words.length; j++) { if (f < WM.words[j].at) { i = j; break; } }
+    if (i !== WM.i) { WM.i = i; paintWord(i); }
+  }
+
+  function paintModeSheet() {
+    $$('#modeList button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-mode') === readMode());
+    });
+  }
+
+  function openModeSheet() {
+    paintModeSheet();
+    $('#modeSheet').hidden = false;
+  }
+
+  function clearHighlights() {
+    $$('.w.curAyah').forEach(function (e) { e.classList.remove('curAyah'); });
+    $$('.w.cur').forEach(function (e) { e.classList.remove('cur'); });
+    WM.words = []; WM.k = null; WM.i = 0;
+  }
+
+  function applyReadMode(m) {
+    if (!MODES[m]) return;
+    settings.readMode = m;
+    saveSettings();
+    if (m !== 'recite') pauseAudio();
+    if (m !== 'silent') silentStop();
+    if (m === 'mushaf') { clearHighlights(); toast('وضع المصحف — اسحب لتقليب الصفحة'); }
+    else {
+      if (!WM.k || m === 'silent') highlightCurrent();
+      toast(MODES[m].label + ' — شغّل من الزرار اللي تحت');
+    }
+  }
+
+  function onWordTap(e) {
+    if ($('#reader').hidden || R.locked) return;
+    var el = e.target && e.target.closest ? e.target.closest('.w') : null;
+    if (!el) return;
+    var k = el.getAttribute('data-a');
+    if (!k) return;
+    var idx = R.ayahs.indexOf(k);
+    if (idx < 0) return;
+    if (idx !== R.qi) { R.qi = idx; highlightCurrent(); }
+    var wi = -1;
+    for (var i = 0; i < WM.words.length; i++) { if (WM.words[i].el === el) { wi = i; break; } }
+    if (wi >= 0) { WM.i = wi; paintWord(wi); }
+    if (readMode() === 'silent' && !WM.running) { WM.i = wi + 1; silentStart(); }
+  }
+
+  function silentStop() {
+    WM.running = false;
+    if (WM.timer) { clearTimeout(WM.timer); WM.timer = null; }
+    if ($('#icoPlay') && $('#icoPause')) { $('#icoPlay').hidden = false; $('#icoPause').hidden = true; }
+  }
+
+  function silentStep() {
+    if (!WM.running) return;
+    if (!WM.words.length || WM.i >= WM.words.length) { silentNext(); return; }
+    paintWord(WM.i);
+    var letters = (stripTashkeel(WM.words[WM.i].el.textContent).match(/[\u0621-\u064A]/g) || []).length;
+    var ms = (260 + letters * 42) / (settings.readSpeed || 1);
+    WM.i++;
+    WM.timer = setTimeout(silentStep, Math.max(170, Math.min(1600, Math.round(ms))));
+  }
+
+  function silentNext() {
+    if (R.qi < R.ayahs.length - 1) {
+      R.qi++;
+      highlightCurrent();
+      if (WM.running) silentStep();
+    } else {
+      silentStop();
+      toast('خلص نصيب ' + PRAYERS[R.portion].name);
+    }
+  }
+
+  function silentStart() {
+    if (!R.ayahs.length) return;
+    if (!WM.words.length || WM.i >= WM.words.length) highlightCurrent();
+    WM.running = true;
+    $('#icoPlay').hidden = true;
+    $('#icoPause').hidden = false;
+    silentStep();
   }
 
   audio.addEventListener('timeupdate', function () {
     if (!audio.duration) return;
+    if (readMode() === 'recite') karaoke();
     $('#playerSeek').style.width = ((audio.currentTime / audio.duration) * 100).toFixed(1) + '%';
     var left = Math.max(0, audio.duration - audio.currentTime);
     $('#playerTime').textContent = arNum(Math.floor(left / 60)) + ':' + arNum(pad(Math.floor(left % 60), 2));
@@ -1175,6 +1319,13 @@
     $('#btnPrevPage').onclick = function () { goPage(-1); };
     $('#btnNextPage').onclick = function () { goPage(1); };
     $('#btnPlay').onclick = toggleAudio;
+    $('#btnModes').onclick = openModeSheet;
+    $('#btnCloseModeSheet').onclick = function () { $('#modeSheet').hidden = true; };
+    $('#modeSheet').addEventListener('click', function (e) { if (e.target === $('#modeSheet')) $('#modeSheet').hidden = true; });
+    $$('#modeList button').forEach(function (b) {
+      b.onclick = function () { applyReadMode(b.getAttribute('data-mode')); $('#modeSheet').hidden = true; };
+    });
+    $('#mushafStage').addEventListener('click', onWordTap);
     $('#btnLock').onclick = function () {
       if (suppressLockClick || R.locked) return;
       enterLock();

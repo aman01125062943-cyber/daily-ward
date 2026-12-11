@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/AmiriQuran-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IBMPlexSansArabic-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/app.css?v=31">
+<link rel="stylesheet" href="assets/app.css?v=33">
 </head>
 <body>
 
@@ -168,6 +168,9 @@
     <button class="icon-btn light" id="btnShare" aria-label="شارك الورد">
       <svg viewBox="0 0 24 24" fill="none"><path d="M12 15V4M12 4 8 8M12 4l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11A1.5 1.5 0 0 0 19 18.5V13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
     </button>
+    <button class="icon-btn light" id="btnModes" aria-label="أوضاع القراءة">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 6.5h9M4 12h13M4 17.5h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="18.5" cy="6.5" r="2.1" stroke="currentColor" stroke-width="1.6"/><circle cx="15.5" cy="17.5" r="2.1" stroke="currentColor" stroke-width="1.6"/></svg>
+    </button>
     <button class="icon-btn light" id="btnLock" aria-label="وضع القفل">
       <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
     </button>
@@ -201,6 +204,28 @@
 </div>
 
 <!-- ============ LOCK OVERLAY ============ -->
+<div id="modeSheet" class="sheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-grip"></div>
+    <h3>أوضاع القراءة</h3>
+    <div class="mode-list" id="modeList">
+      <button data-mode="recite">
+        <span><strong>تلاوة بالصوت</strong><span class="m-desc">الشيخ المنشاوي · الكلمة بتنوّر مع الصوت والصفحة بتقلب لوحدها</span></span>
+        <span class="m-check">✓</span>
+      </button>
+      <button data-mode="silent">
+        <span><strong>تظليل صامت</strong><span class="m-desc">من غير صوت · بسرعة قراءة هادية · اضغط أي كلمة تنقلها</span></span>
+        <span class="m-check">✓</span>
+      </button>
+      <button data-mode="mushaf">
+        <span><strong>وضع المصحف</strong><span class="m-desc">تقليب بالسحب زي المصحف الحقيقي · من غير صوت ولا تظليل</span></span>
+        <span class="m-check">✓</span>
+      </button>
+    </div>
+    <button class="btn ghost" id="btnCloseModeSheet" style="width:100%;margin-top:14px">تمام</button>
+  </div>
+</div>
+
 <div id="lock" class="lock" hidden>
   <div class="lock-inner">
     <div class="lock-head">
@@ -279,7 +304,7 @@
 
 <script src="assets/config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="assets/prayer.js?v=31"></script>
-<script src="assets/app.js?v=31"></script>
+<script src="assets/prayer.js?v=33"></script>
+<script src="assets/app.js?v=33"></script>
 </body>
 </html>
