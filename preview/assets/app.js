@@ -1694,8 +1694,22 @@
     }).catch(function () {});
   }
 
+  function watchGsi() {
+    var fire = function () {
+      if (!$('#view-stats') || $('#view-stats').hidden) return;
+      renderAccount(); renderLeaderboard();
+    };
+    var tries = 0;
+    var tick = setInterval(function () {
+      tries++;
+      if (window.google && google.accounts && google.accounts.id) { clearInterval(tick); fire(); return; }
+      if (tries > 20) clearInterval(tick);
+    }, 400);
+  }
+
   function boot() {
     bind();
+    watchGsi();
     registerSW();
     loadIndex().then(function () {
       return Promise.all([loadAdhkar(), loadQuarters()]);
