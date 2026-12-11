@@ -141,11 +141,16 @@ p{margin:0}
 
 /* ===== reader ===== */
 .reader{position:fixed;inset:0;z-index:60;background:radial-gradient(120% 90% at 50% 0%,#123F31 0%,#0B2B22 60%,#071F19 100%);display:flex;flex-direction:column;color:#F4EFE2}
-.reader-top{display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px}
-.reader-meta{flex:1;text-align:center;min-width:0}
-.reader-meta strong{display:block;font-size:14.5px;font-weight:600;color:#F7F2E5}
-.reader-meta span{font-size:11.5px;color:rgba(244,239,226,.62)}
-.reader-progress{height:3px;background:rgba(255,255,255,.10);margin:0 14px;border-radius:99px;overflow:hidden}
+.reader-top{display:flex;align-items:center;gap:6px;padding:calc(4px + env(safe-area-inset-top,0px)) 8px 4px;min-height:42px}
+.reader-meta{flex:1;text-align:center;min-width:0;overflow:hidden}
+.reader-meta strong{display:block;font-size:11.5px;font-weight:600;color:#F7F2E5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.1px}
+.reader-meta span{display:none}
+.rbtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;color:#F6F1E4;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16)}
+.rbtn svg{width:17px;height:17px}
+.rbtn:active{transform:scale(.94)}
+.rbtn.fs{font-family:'Amiri',serif;font-weight:700}
+.rbtn.fs span{font-size:13px;line-height:1}
+.reader-progress{height:2px;background:rgba(255,255,255,.10);margin:0 8px;border-radius:99px;overflow:hidden}
 .reader-progress>div{height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--gold-2));border-radius:99px;transition:width .45s cubic-bezier(.22,1,.36,1)}
 .mushaf-wrap{flex:1;min-height:0;position:relative;perspective:1400px;overflow:hidden;padding:6px 8px 4px}
 .mushaf-stage{position:absolute;inset:6px 8px 4px}
@@ -344,8 +349,8 @@ html[data-theme="dark"] .beads .bead.full{fill:#2A7A65;stroke:#2A7A65}
 html[data-theme="dark"] .dhikr-bar{background:rgba(255,255,255,.12)}
 
 /* reader: comfortable touch targets */
-#reader .icon-btn{width:44px;height:44px;border-radius:14px}
-#reader .icon-btn svg{width:23px;height:23px}
+#reader .icon-btn{width:34px;height:34px;border-radius:11px}
+#reader .icon-btn svg{width:17px;height:17px}
 #reader .player{padding:7px 12px;border-radius:18px}
 #playerReciter{font-size:12px}
 #reader .player-line{font-size:12.5px}
@@ -454,3 +459,12 @@ html[data-theme="dark"] .lb-signin{border-color:rgba(255,255,255,.18);background
 
 .gbtn{display:inline-flex;align-items:center;gap:9px;padding:11px 20px;border-radius:99px;border:1px solid rgba(18,35,28,.2);background:#fff;font-family:inherit;font-size:14px;font-weight:600;color:#1F1F1F;box-shadow:0 2px 8px rgba(0,0,0,.06)}
 html[data-theme="dark"] .gbtn{background:#F7F2E5;color:#1F1F1F;border-color:rgba(255,255,255,.25)}
+
+/* ===== speed pill + sheet ===== */
+.speed-pill{flex:0 0 auto;padding:7px 10px;border-radius:99px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);color:#F6F1E4;font-family:inherit;font-size:11px;font-weight:600;line-height:1.1;text-align:center}
+.speed-pill small{display:block;font-size:8.5px;font-weight:500;opacity:.6;margin-bottom:1px}
+.speed-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.speed-grid button{padding:14px 10px;border-radius:16px;border:1px solid rgba(18,35,28,.12);background:rgba(18,35,28,.03);font-family:inherit;font-size:14px;font-weight:600;color:inherit}
+.speed-grid button.on{border-color:rgba(195,154,78,.8);background:rgba(195,154,78,.16)}
+html[data-theme="dark"] .speed-grid button{border-color:rgba(255,255,255,.12);background:rgba(255,255,255,.04)}
+html[data-theme="dark"] .speed-grid button.on{border-color:rgba(210,167,92,.75);background:rgba(210,167,92,.18)}

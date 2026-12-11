@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/AmiriQuran-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IBMPlexSansArabic-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/app.css?v=44">
+<link rel="stylesheet" href="assets/app.css?v=46">
 </head>
 <body>
 
@@ -167,23 +167,23 @@
 <!-- ============ READER ============ -->
 <div id="reader" class="reader" hidden>
   <div class="reader-top">
-    <button class="icon-btn light" id="btnCloseReader" aria-label="إغلاق">
-      <svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <button class="rbtn" id="btnCloseReader" aria-label="إغلاق">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
     </button>
     <div class="reader-meta">
       <strong id="readerTitle">—</strong>
-      <span id="readerSub">—</span>
+      <span id="readerSub" hidden>—</span>
     </div>
-    <button class="icon-btn light fs-btn" id="btnFontMinus" aria-label="تصغير الخط"><span>أ-</span></button>
-    <button class="icon-btn light fs-btn" id="btnFontPlus" aria-label="تكبير الخط"><span>أ+</span></button>
-    <button class="icon-btn light" id="btnShare" aria-label="شارك الورد">
-      <svg viewBox="0 0 24 24" fill="none"><path d="M12 15V4M12 4 8 8M12 4l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11A1.5 1.5 0 0 0 19 18.5V13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <button class="rbtn fs" id="btnFontMinus" aria-label="تصغير الخط"><span>أ-</span></button>
+    <button class="rbtn fs" id="btnFontPlus" aria-label="تكبير الخط"><span>أ+</span></button>
+    <button class="rbtn" id="btnExport" aria-label="حفظ الصفحة">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 4v10M12 14l-3.4-3.4M12 14l3.4-3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 16v2.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
     </button>
-    <button class="icon-btn light" id="btnModes" aria-label="أوضاع القراءة">
-      <svg viewBox="0 0 24 24" fill="none"><path d="M4 6.5h9M4 12h13M4 17.5h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="18.5" cy="6.5" r="2.1" stroke="currentColor" stroke-width="1.6"/><circle cx="15.5" cy="17.5" r="2.1" stroke="currentColor" stroke-width="1.6"/></svg>
+    <button class="rbtn" id="btnModes" aria-label="أوضاع القراءة">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h10M4 12h14M4 17h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="18.5" cy="7" r="1.9" stroke="currentColor" stroke-width="1.5"/><circle cx="15.5" cy="17" r="1.9" stroke="currentColor" stroke-width="1.5"/></svg>
     </button>
-    <button class="icon-btn light" id="btnLock" aria-label="وضع القفل">
-      <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <button class="rbtn" id="btnLock" aria-label="وضع القفل">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="5.5" y="10.5" width="13" height="9" rx="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
     </button>
   </div>
   <div class="reader-progress"><div id="readerBar"></div></div>
@@ -204,6 +204,7 @@
         <div class="player-line"><span id="playerAyah">—</span><span id="playerTime">—</span></div>
         <div class="player-seek"><div id="playerSeek"></div></div>
       </div>
+      <button class="speed-pill" id="btnSpeed" aria-label="سرعة التظليل"><small>سرعة</small><span id="speedLabel">عادي</span></button>
     </div>
     <button class="icon-btn light" id="btnNextPage" aria-label="الصفحة التالية">
       <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -222,6 +223,16 @@
     <p class="juz-note">الجزء اللي تختاره بيتقسم على الصلوات الخمس زي ورد النهاردة بالظبط، ومش بيغيّر دورة اليوم.</p>
     <div class="juz-grid" id="juzGrid"></div>
     <button class="btn ghost" id="btnJuzToday" style="width:100%;margin-top:12px">رجوع لورد النهاردة</button>
+  </div>
+</div>
+
+<div id="speedSheet" class="sheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-grip"></div>
+    <h3>سرعة التضليل</h3>
+    <p class="juz-note">بتتحكم في سرعة تنوير الكلمة في وضع التظليل الصامت، وبتتطبق على طول من غير ما تعيد الصفحة.</p>
+    <div class="speed-grid" id="speedGrid"></div>
+    <button class="btn ghost" id="btnCloseSpeed" style="width:100%;margin-top:12px">تمام</button>
   </div>
 </div>
 
@@ -247,7 +258,8 @@
         <span class="m-check">✓</span>
       </button>
     </div>
-    <button class="btn ghost" id="btnCloseModeSheet" style="width:100%;margin-top:14px">تمام</button>
+    <button class="btn ghost" id="btnShare" style="width:100%;margin-top:10px">شارك الورد</button>
+    <button class="btn ghost" id="btnCloseModeSheet" style="width:100%;margin-top:8px">تمام</button>
   </div>
 </div>
 
@@ -329,7 +341,7 @@
 
 <script src="assets/config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="assets/prayer.js?v=44"></script>
-<script src="assets/app.js?v=44"></script>
+<script src="assets/prayer.js?v=46"></script>
+<script src="assets/app.js?v=46"></script>
 </body>
 </html>
