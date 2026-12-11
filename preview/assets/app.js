@@ -395,21 +395,30 @@
     var scale = settings.fontScale || 1;
     var fs = Math.min(w / 5.6, slotH / 1.24) * scale;
     fs = Math.max(10, Math.min(fs, 64));
+    function lineWidth(l) {
+      var sum = 0, kids = l.children;
+      for (var i = 0; i < kids.length; i++) sum += kids[i].getBoundingClientRect().width;
+      return sum;
+    }
+    function overFactor(l) {
+      var avail = l.clientWidth;
+      if (avail <= 0) return 1;
+      return lineWidth(l) / avail;
+    }
     var guard = 0;
-    while (guard++ < 12) {
+    while (guard++ < 14) {
       lines.style.fontSize = fs.toFixed(2) + 'px';
       used.forEach(function (l) { l.style.fontSize = ''; });
       used.forEach(function (l) {
-        var over = l.scrollWidth / Math.max(l.clientWidth, 1);
+        var over = overFactor(l);
         if (over > 1.004) {
-          var target = Math.max(fs * 0.86, fs / over);
-          l.style.fontSize = target.toFixed(2) + 'px';
+          l.style.fontSize = Math.max(fs * 0.86, fs / over).toFixed(2) + 'px';
         }
       });
-      var stillOver = false;
-      used.forEach(function (l) { if (l.scrollWidth > l.clientWidth + 1) stillOver = true; });
-      if (!stillOver) break;
-      fs = fs * 0.965;
+      var stillOver = 0;
+      used.forEach(function (l) { stillOver = Math.max(stillOver, overFactor(l)); });
+      if (stillOver <= 1.004) break;
+      fs = fs * 0.96;
       used.forEach(function (l) { l.style.fontSize = ''; });
     }
   }
