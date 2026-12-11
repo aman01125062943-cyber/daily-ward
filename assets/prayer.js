@@ -1,21 +1,21 @@
-/* Prayer times — solar calculation with browser timezone database.
-   Methods: egyptian (19.5/17.5), mwl (18/17), umm (18.5 / isha 90min after maghrib). */
+/* Prayer times — solar calculation, timezone-safe (returns minutes since local midnight).
+   Methods: egyptian (19.5/17.5), mwl (18/17), umm (18.5 / isha 90 min after maghrib). */
 (function (global) {
   'use strict';
 
   var CITIES = {
-    cairo:      { name: 'القاهرة',        lat: 30.0444, lng: 31.2357, tz: 'Africa/Cairo' },
-    alexandria: { name: 'الإسكندرية',     lat: 31.2001, lng: 29.9187, tz: 'Africa/Cairo' },
-    giza:       { name: 'الجيزة',         lat: 30.0131, lng: 31.2089, tz: 'Africa/Cairo' },
-    aswan:      { name: 'أسوان',          lat: 24.0889, lng: 32.8998, tz: 'Africa/Cairo' },
-    mecca:      { name: 'مكة المكرمة',    lat: 21.4225, lng: 39.8262, tz: 'Asia/Riyadh' },
+    cairo:      { name: 'القاهرة',         lat: 30.0444, lng: 31.2357, tz: 'Africa/Cairo' },
+    alexandria: { name: 'الإسكندرية',      lat: 31.2001, lng: 29.9187, tz: 'Africa/Cairo' },
+    giza:       { name: 'الجيزة',          lat: 30.0131, lng: 31.2089, tz: 'Africa/Cairo' },
+    aswan:      { name: 'أسوان',           lat: 24.0889, lng: 32.8998, tz: 'Africa/Cairo' },
+    mecca:      { name: 'مكة المكرمة',     lat: 21.4225, lng: 39.8262, tz: 'Asia/Riyadh' },
     medina:     { name: 'المدينة المنورة', lat: 24.4672, lng: 39.6111, tz: 'Asia/Riyadh' },
-    riyadh:     { name: 'الرياض',         lat: 24.7136, lng: 46.6753, tz: 'Asia/Riyadh' },
-    amman:      { name: 'عمّان',          lat: 31.9539, lng: 35.9106, tz: 'Asia/Amman' },
-    dubai:      { name: 'دبي',            lat: 25.2048, lng: 55.2708, tz: 'Asia/Dubai' },
-    kuwait:     { name: 'الكويت',         lat: 29.3759, lng: 47.9774, tz: 'Asia/Kuwait' },
-    doha:       { name: 'الدوحة',         lat: 25.2854, lng: 51.5310, tz: 'Asia/Qatar' },
-    istanbul:   { name: 'إستانبول',       lat: 41.0082, lng: 28.9784, tz: 'Europe/Istanbul' }
+    riyadh:     { name: 'الرياض',          lat: 24.7136, lng: 46.6753, tz: 'Asia/Riyadh' },
+    amman:      { name: 'عمّان',           lat: 31.9539, lng: 35.9106, tz: 'Asia/Amman' },
+    dubai:      { name: 'دبي',             lat: 25.2048, lng: 55.2708, tz: 'Asia/Dubai' },
+    kuwait:     { name: 'الكويت',          lat: 29.3759, lng: 47.9774, tz: 'Asia/Kuwait' },
+    doha:       { name: 'الدوحة',          lat: 25.2854, lng: 51.5310, tz: 'Asia/Qatar' },
+    istanbul:   { name: 'إستانبول',        lat: 41.0082, lng: 28.9784, tz: 'Europe/Istanbul' }
   };
 
   var METHODS = {
@@ -54,24 +54,25 @@
       var p = {};
       dtf.formatToParts(utcDate).forEach(function (x) { if (x.type !== 'literal') p[x.type] = x.value; });
       var asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, (+p.hour) % 24, +p.minute, +p.second);
-      return (asUTC - utcDate.getTime()) / 60000;
+      return Math.round((asUTC - utcDate.getTime()) / 60000);
     } catch (e) { return 0; }
   }
 
-  function toLocalDate(y, m, d, hoursUTC, tz) {
-    var ms = Date.UTC(y, m - 1, d) + hoursUTC * 3600000;
-    var utc = new Date(ms);
+  /** hoursUTC on the local date (y,m,d) -> minutes since that date's local midnight */
+  function localMinutes(y, m, d, hoursUTC, tz) {
+    var utc = new Date(Date.UTC(y, m - 1, d) + hoursUTC * 3600000);
     var off = tzOffsetMinutes(utc, tz);
-    return new Date(ms + off * 60000);
+    var mins = Math.round(hoursUTC * 60 + off);
+    return ((mins % 1440) + 1440) % 1440;
   }
 
-  /** times for a local calendar date {y,m,d} */
+  /** times for a local calendar date; each value is minutes since local midnight */
   function times(opts) {
     var y = opts.y, m = opts.m, d = opts.d;
     var lat = opts.lat, lng = opts.lng, tz = opts.tz;
     var method = METHODS[opts.method] || METHODS.egyptian;
     var sp = sunPosition(julianDay(y, m, d));
-    var noonUTC = 12 - lng / 15 - sp.eq / 60;
+    var noonUTC = 12 - lng / 15 - sp.eq;
     function angleHours(alt) {
       var cosH = (Math.sin(alt * D2R) - Math.sin(lat * D2R) * Math.sin(sp.dec * D2R)) /
                  (Math.cos(lat * D2R) * Math.cos(sp.dec * D2R));
@@ -84,22 +85,36 @@
     var fajrH = angleHours(-method.fajr);
     var ishaH = method.ishaMinutes ? null : angleHours(-method.isha);
     var out = {};
-    if (fajrH != null) out.fajr = toLocalDate(y, m, d, noonUTC - fajrH, tz);
-    out.sunrise = toLocalDate(y, m, d, noonUTC - sunriseH, tz);
-    out.dhuhr = toLocalDate(y, m, d, noonUTC, tz);
-    out.asr = toLocalDate(y, m, d, noonUTC + asrH, tz);
-    out.maghrib = toLocalDate(y, m, d, noonUTC + sunriseH, tz);
+    if (fajrH != null) out.fajr = localMinutes(y, m, d, noonUTC - fajrH, tz);
+    if (sunriseH != null) out.sunrise = localMinutes(y, m, d, noonUTC - sunriseH, tz);
+    out.dhuhr = localMinutes(y, m, d, noonUTC, tz);
+    if (asrH != null) out.asr = localMinutes(y, m, d, noonUTC + asrH, tz);
+    if (sunriseH != null) out.maghrib = localMinutes(y, m, d, noonUTC + sunriseH, tz);
     out.isha = method.ishaMinutes
-      ? new Date(out.maghrib.getTime() + method.ishaMinutes * 60000)
-      : toLocalDate(y, m, d, noonUTC + ishaH, tz);
+      ? (out.maghrib + method.ishaMinutes) % 1440
+      : localMinutes(y, m, d, noonUTC + ishaH, tz);
     return out;
   }
 
-  function fmt(date) {
-    if (!date) return '—';
-    var h = date.getHours(), mi = date.getMinutes();
-    return (h < 10 ? '0' : '') + h + ':' + (mi < 10 ? '0' : '') + mi;
+  /** current clock time in a timezone, as minutes since local midnight */
+  function nowMinutes(tz) {
+    try {
+      var dtf = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, hour: '2-digit', minute: '2-digit' });
+      var p = {};
+      dtf.formatToParts(new Date()).forEach(function (x) { if (x.type !== 'literal') p[x.type] = x.value; });
+      return ((+p.hour) % 24) * 60 + (+p.minute);
+    } catch (e) {
+      var n = new Date();
+      return n.getHours() * 60 + n.getMinutes();
+    }
   }
 
-  global.Prayer = { CITIES: CITIES, METHODS: METHODS, times: times, fmt: fmt };
+  function fmt(mins) {
+    if (mins == null || isNaN(mins)) return '—';
+    mins = ((Math.round(mins) % 1440) + 1440) % 1440;
+    var h = Math.floor(mins / 60), m = mins % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  global.Prayer = { CITIES: CITIES, METHODS: METHODS, times: times, nowMinutes: nowMinutes, fmt: fmt };
 })(window);
