@@ -491,8 +491,7 @@
       var wrap = $('#mushafWrap');
       if (!wrap) return;
       var h = wrap.clientHeight + 12;
-      try { wrap.scrollTo({ top: wrap.scrollTop + delta * h, behavior: 'smooth' }); }
-      catch (e) { wrap.scrollTop = wrap.scrollTop + delta * h; }
+      wrap.scrollTop = wrap.scrollTop + delta * h;
       return;
     }
     var next = R.idx + delta;
