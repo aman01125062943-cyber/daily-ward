@@ -410,8 +410,9 @@
     lines.style.fontSize = REF + 'px';
     used.forEach(function (l) { l.style.fontSize = ''; });
     var target = used.map(function (l) {
-      var sum = 0;
-      for (var i = 0; i < l.children.length; i++) sum += l.children[i].getBoundingClientRect().width;
+      var sum = 0, n = l.children.length;
+      for (var i = 0; i < n; i++) sum += l.children[i].getBoundingClientRect().width;
+      sum += 0.16 * REF * Math.max(0, n - 1);
       var availW = l.clientWidth || (stageW - 24);
       var byW = sum > 0 ? REF * availW / sum : REF;
       return Math.min(byW, slotH / 1.24);
