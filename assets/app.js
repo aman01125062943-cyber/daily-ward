@@ -10,7 +10,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'auto' }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -34,6 +34,17 @@
   function dayKeyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2); }
   function keyToDate(k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 
+  function applyTheme() {
+    var t = settings.theme || 'auto';
+    var dark = t === 'dark' || (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var im = document.getElementById('icoMoon'), is2 = document.getElementById('icoSun');
+    if (im && is2) { im.hidden = dark; is2.hidden = !dark; }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? '#0B1512' : '#0D3B2E');
+    $$('#themeSeg button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-theme-set') === t); });
+  }
+
   var JUZ_NAMES = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر',
     'الحادي عشر', 'الثاني عشر', 'الثالث عشر', 'الرابع عشر', 'الخامس عشر', 'السادس عشر', 'السابع عشر', 'الثامن عشر',
     'التاسع عشر', 'العشرون', 'الحادي والعشرون', 'الثاني والعشرون', 'الثالث والعشرون', 'الرابع والعشرون',
@@ -54,6 +65,7 @@
   };
 
   var INDEX = null;
+  var VIEW_DAY = null;
   var JUZ_CACHE = {};
   var ADHKAR = null;
 
@@ -88,6 +100,10 @@
     return { date: now, times: t };
   }
 
+  function wardFor(date) { return { date: date, times: timesFor(date) }; }
+  function isPastDay(date) { return startOfDay(date).getTime() < startOfDay(new Date()).getTime(); }
+  function isToday(date) { return startOfDay(date).getTime() === startOfDay(new Date()).getTime(); }
+
   function juzForDate(date) {
     var days = Math.round((startOfDay(date) - startOfDay(START_DAY)) / 86400000);
     return ((days % 30) + 30) % 30 + 1;
@@ -102,17 +118,19 @@
     return !!(d && d.done && d.done.indexOf(juz + ':' + i) >= 0);
   }
 
-  function portionUnlocked(i, times) {
+  function portionUnlocked(i, times, wardDate) {
     if (settings.override) return true;
+    if (wardDate && isPastDay(wardDate)) return true;
+    if (wardDate && !isToday(wardDate)) return false;
     var p = PRAYERS[i];
     var at = times[p.key];
     if (!at) return true;
     return Prayer.nowMinutes(city().tz) >= at;
   }
 
-  function nextUnfinished(juz, times, dayKey) {
+  function nextUnfinished(juz, times, dayKey, wardDate) {
     for (var i = 0; i < 5; i++) {
-      if (portionUnlocked(i, times) && !portionDone(juz, i, dayKey)) return i;
+      if (portionUnlocked(i, times, wardDate) && !portionDone(juz, i, dayKey)) return i;
     }
     return -1;
   }
@@ -144,7 +162,7 @@
 
   /* ---------------- home ---------------- */
   function renderHome() {
-    var w = activeWard();
+    var w = VIEW_DAY ? wardFor(VIEW_DAY) : activeWard();
     var dayKey = dayKeyOf(w.date);
     var juz = juzForDate(w.date);
     var jd = INDEX.juzs[juz - 1];
@@ -163,7 +181,7 @@
 
     var doneCount = 0;
     for (var i = 0; i < 5; i++) if (portionDone(juz, i, dayKey)) doneCount++;
-    var nx = nextUnfinished(juz, w.times, dayKey);
+    var nx = nextUnfinished(juz, w.times, dayKey, w.date);
 
     $('#heroTitle').textContent = doneCount === 5 ? 'وردك كامل النهاردة' : 'وردك النهاردة';
     var sub;
@@ -178,7 +196,7 @@
     $('#ringTxt').textContent = arNum(doneCount) + '/' + arNum(5);
 
     $('#btnContinue').textContent = doneCount === 5 ? 'افتح الجزء' : (nx >= 0 ? 'افتح نصيب ' + PRAYERS[nx].name : 'استعرض الأنصبة');
-    $('#btnContinue').onclick = function () { openReader(juz, nx >= 0 ? nx : 0); };
+    $('#btnContinue').onclick = function () { openReader(juz, nx >= 0 ? nx : 0, w.date); };
 
     var hint = '';
     var nowT = w.times;
@@ -194,7 +212,7 @@
     PRAYERS.forEach(function (pr, idx) {
       var p = portionsOf(juz)[idx];
       var done = portionDone(juz, idx, dayKey);
-      var open = portionUnlocked(idx, w.times);
+      var open = portionUnlocked(idx, w.times, w.date);
       var state = done ? 'تم' : (open ? 'مفتوح' : 'مقفول');
       var cls = done ? 'done' : (open ? 'open' : '');
       var chip = done ? 'finished' : (open ? 'ready' : 'locked');
@@ -210,7 +228,7 @@
         '<span class="p-state ' + chip + '">' + state + '</span>';
       el.onclick = function () {
         if (!open) { showLockedInfo(pr, at, idx, juz); return; }
-        openReader(juz, idx);
+        openReader(juz, idx, w.date);
       };
       host.appendChild(el);
     });
@@ -244,8 +262,9 @@
   /* ---------------- reader ---------------- */
   var R = { juz: null, portion: null, pages: [], idx: 0, ayahs: [], qi: 0, locked: false, maxIdx: 0 };
 
-  function openReader(juz, portion) {
+  function openReader(juz, portion, wardDate) {
     R.juz = juz; R.portion = portion; R.idx = 0; R.maxIdx = 0; R.qi = 0;
+    R.day = wardDate || new Date(); startedOnce = false; wasPaused = false;
     var rd = $('#reader');
     rd.hidden = false;
     $('#readerTitle').textContent = 'الجزء ' + JUZ_NAMES[juz - 1];
@@ -356,7 +375,7 @@
     var pg = R.pages[R.idx];
     if (pg) $('#readerSub').textContent = PRAYERS[R.portion].label + ' · صفحة ' + arNum(pg.p) + ' من ' + arNum(R.pages[R.pages.length - 1].p);
     var atEnd = R.idx >= R.pages.length - 1;
-    $('#doneBar').hidden = !atEnd;
+    $('#doneBar').hidden = !atEnd || !isToday(R.day || new Date());
     $('#btnPrevPage').style.opacity = R.idx === 0 ? .35 : 1;
     $('#btnNextPage').style.opacity = atEnd ? .35 : 1;
   }
@@ -704,7 +723,26 @@
   }
 
   function route() {
-    var h = location.hash || '#/home';
+    var h = (location.hash || '#/home').split('?')[0];
+    var parts = h.replace(/^#\/?/, '').split('/');
+    if (parts[0] === 'ward' && parts[1]) {
+      var pi = PRAYERS.map(function (p) { return p.key; }).indexOf(parts[1]);
+      var d = parts[2] ? keyToDate(parts[2]) : new Date();
+      if (pi >= 0) {
+        var jj = juzForDate(d);
+        var tms = timesFor(d);
+        if (!portionUnlocked(pi, tms, d)) { location.hash = '#/home'; showLockedInfo(PRAYERS[pi], tms[PRAYERS[pi].key], pi, jj); return; }
+        openReader(jj, pi, d);
+        setNavActive('#/home');
+        return;
+      }
+    }
+    if (parts[0] === 'day' && parts[1]) {
+      var dd = keyToDate(parts[1]);
+      VIEW_DAY = isNaN(dd.getTime()) ? null : dd;
+    } else if (parts[0] === 'home') {
+      VIEW_DAY = null;
+    }
     $('#view-home').hidden = h !== '#/home';
     $('#view-adhkar').hidden = h !== '#/adhkar';
     $('#view-stats').hidden = h !== '#/stats';
@@ -722,6 +760,43 @@
       var nav = e.target.closest ? e.target.closest('[data-nav]') : null;
       if (nav) { location.hash = nav.getAttribute('data-nav'); }
     });
+    applyTheme();
+    if (window.matchMedia) {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq.addEventListener) mq.addEventListener('change', applyTheme);
+    }
+    $('#btnTheme').onclick = function () {
+      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      settings.theme = dark ? 'light' : 'dark';
+      saveSettings(); applyTheme();
+    };
+    $$('#themeSeg button').forEach(function (b) {
+      b.onclick = function () {
+        settings.theme = b.getAttribute('data-theme-set');
+        saveSettings(); applyTheme();
+      };
+    });
+    $('#btnShare').onclick = function () {
+      var url = location.origin + location.pathname + '#/ward/' + PRAYERS[R.portion].key + '/' + dayKeyOf(R.day || new Date());
+      var txt = 'ورد ' + PRAYERS[R.portion].name + ' — الجزء ' + JUZ_NAMES[R.juz - 1];
+      if (navigator.share) { navigator.share({ title: 'الورد اليومي', text: txt, url: url }).catch(function () {}); }
+      else if (navigator.clipboard) { navigator.clipboard.writeText(url).then(function () { toast('اتنسخ لينك الورد'); }); }
+      else { toast(url, 4000); }
+    };
+    var deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault(); deferredPrompt = e;
+      var c = $('#installCard'); if (c) c.hidden = false;
+    });
+    var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    if (!standalone && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      setTimeout(function () { var c = $('#installCard'); if (c && !deferredPrompt) c.hidden = false; }, 6000);
+    }
+    var bi = $('#btnInstall');
+    if (bi) bi.onclick = function () {
+      if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; $('#installCard').hidden = true; }
+      else toast('من قائمة المتصفح: إضافة إلى الشاشة الرئيسية', 4200);
+    };
     $('#btnSettings').onclick = openSheet;
     $('#btnCloseSheet').onclick = function () { $('#sheet').hidden = true; };
     $('#sheet').addEventListener('click', function (e) { if (e.target === $('#sheet')) $('#sheet').hidden = true; });
@@ -738,7 +813,7 @@
       enterLock();
     };
     $('#btnDone').onclick = function () {
-      var key = dayKeyOf(new Date());
+      var key = dayKeyOf(R.day || new Date());
       var d = dayLog(key);
       var id = R.juz + ':' + R.portion;
       if (d.done.indexOf(id) < 0) d.done.push(id);
@@ -795,8 +870,29 @@
   }
 
   /* ---------------- boot ---------------- */
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      var w = activeWard();
+      var j = juzForDate(w.date);
+      var urls = ['data/juz/' + pad(j, 2) + '.json'];
+      if (j < 30) urls.push('data/juz/' + pad(j + 1, 2) + '.json');
+      for (var i = 0; i < 4; i++) {
+        var img = ((j + i - 1) % 10) + 1;
+        urls.push('img/ward-' + pad(img, 2) + '.jpg');
+      }
+      var send = function () {
+        var sw = navigator.serviceWorker.controller || (reg && reg.active);
+        if (sw) sw.postMessage({ type: 'prefetch-juz', urls: urls });
+      };
+      if (navigator.serviceWorker.controller) send();
+      else navigator.serviceWorker.addEventListener('controllerchange', send, { once: true });
+    }).catch(function () {});
+  }
+
   function boot() {
     bind();
+    registerSW();
     loadIndex().then(function () {
       return loadAdhkar();
     }).then(function () {
