@@ -363,3 +363,6 @@ body.lockmode{position:fixed;inset:0;width:100%}
 
 .doc-links{display:flex;gap:8px;justify-content:center;align-items:center;font-size:12.5px;color:var(--muted);padding:12px 0 10px}
 .doc-links a{color:var(--muted);text-decoration:none;border-bottom:1px dotted rgba(18,35,28,.2)}
+
+.p-ayah{display:block;font-size:11.5px;color:#8A6A2A;margin-top:1px}
+html[data-theme="dark"] .p-ayah{color:var(--gold-2)}
