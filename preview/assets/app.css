@@ -451,3 +451,6 @@ html[data-theme="dark"] .lb-rank{background:rgba(255,255,255,.08);color:#E7C77E}
 html[data-theme="dark"] .lb-val{color:#E7C77E}
 html[data-theme="dark"] .lb-mine-bar{background:#C39A4E;color:#241B06}
 html[data-theme="dark"] .lb-signin{border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.03)}
+
+.gbtn{display:inline-flex;align-items:center;gap:9px;padding:11px 20px;border-radius:99px;border:1px solid rgba(18,35,28,.2);background:#fff;font-family:inherit;font-size:14px;font-weight:600;color:#1F1F1F;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+html[data-theme="dark"] .gbtn{background:#F7F2E5;color:#1F1F1F;border-color:rgba(255,255,255,.25)}
