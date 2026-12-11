@@ -310,3 +310,8 @@ html[data-theme="dark"] .reader{background:radial-gradient(120% 90% at 50% 0%,#0
 html[data-theme="dark"] .segmented.mini{background:rgba(255,255,255,.06)}
 .card.install{margin-top:20px;background:linear-gradient(160deg,#F6EFDE,#FFFDF7);border-color:rgba(195,154,78,.4)}
 html[data-theme="dark"] .card.install{background:linear-gradient(160deg,#1C2418,#101A15);border-color:rgba(210,167,92,.35)}
+
+/* backup row */
+.backup-field{align-items:flex-start}
+.backup-row{display:flex;gap:8px;flex:0 0 auto}
+.btn.sm{padding:8px 14px;font-size:13px}
