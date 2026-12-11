@@ -80,7 +80,7 @@
   function activeWard() {
     var now = new Date();
     var t = timesFor(now);
-    if (t.fajr && now.getTime() < t.fajr.getTime()) {
+    if (t.fajr != null && Prayer.nowMinutes(city().tz) < t.fajr) {
       var y = addDays(now, -1);
       return { date: y, times: timesFor(y) };
     }
@@ -106,7 +106,7 @@
     var p = PRAYERS[i];
     var at = times[p.key];
     if (!at) return true;
-    return Date.now() >= at.getTime();
+    return Prayer.nowMinutes(city().tz) >= at;
   }
 
   function nextUnfinished(juz, times, dayKey) {
@@ -183,7 +183,7 @@
     var nowT = w.times;
     if (nx >= 0) {
       var at = nowT[PRAYERS[nx].key];
-      if (at && Date.now() < at.getTime()) hint = 'بعد ' + PRAYERS[nx].name;
+      if (at != null && Prayer.nowMinutes(city().tz) < at) hint = 'بعد ' + PRAYERS[nx].name;
       else hint = 'مفتوح الآن';
     } else hint = 'خلصت وردك ✓';
     $('#portionHint').textContent = hint;
@@ -224,7 +224,7 @@
 
   function showLockedInfo(pr, at, idx, juz) {
     var lock = $('#lock');
-    var ms = at ? at.getTime() - Date.now() : 0;
+    var ms = at != null ? (at - Prayer.nowMinutes(city().tz)) * 60000 : 0;
     var h = Math.floor(ms / 3600000), m = Math.round((ms % 3600000) / 60000);
     $('#lockTitle').textContent = 'نصيب ' + pr.label + ' لسه مقفول';
     $('#lockTimer').textContent = at ? 'يفتح ' + Prayer.fmt(at) : '';
@@ -278,23 +278,25 @@
   }
 
   function pageLinesHTML(pg) {
-    var html = '';
-    var used = {};
+    var slots = {};
     pg.lines.forEach(function (l) {
-      used[l.ln] = true;
       if (l.kind === 'banner') {
-        html += '<div class="line banner"><span class="sname">' + surahName(l.surah) + '</span></div>';
+        slots[l.ln] = '<div class="line banner"><span class="sname">' + surahName(l.surah) + '</span></div>';
       } else if (l.kind === 'basmala') {
-        html += '<div class="line banner"><span class="basmala">' + (INDEX.basmala || 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ') + '</span></div>';
+        slots[l.ln] = '<div class="line banner"><span class="basmala">' + (INDEX.basmala || '') + '</span></div>';
       } else {
         var inner = '';
         l.tokens.forEach(function (t) {
           if (t.e) inner += '<span class="end" data-a="' + t.v + '">' + t.t + '</span>';
           else inner += '<span class="w" data-a="' + t.v + '">' + t.t + '</span>';
         });
-        html += '<div class="line">' + inner + '</div>';
+        slots[l.ln] = '<div class="line">' + inner + '</div>';
       }
     });
+    var html = '';
+    for (var ln = 1; ln <= 15; ln++) {
+      html += slots[ln] || '<div class="line empty">&nbsp;</div>';
+    }
     return html;
   }
 
@@ -350,7 +352,7 @@
     var pg = R.pages[R.idx];
     if (pg) $('#readerSub').textContent = PRAYERS[R.portion].label + ' · صفحة ' + arNum(pg.p) + ' من ' + arNum(R.pages[R.pages.length - 1].p);
     var atEnd = R.idx >= R.pages.length - 1;
-    $('#doneBar').hidden = !atEnd || R.locked;
+    $('#doneBar').hidden = !atEnd;
     $('#btnPrevPage').style.opacity = R.idx === 0 ? .35 : 1;
     $('#btnNextPage').style.opacity = atEnd ? .35 : 1;
   }
@@ -471,9 +473,18 @@
   }
 
   /* long-press the lock icon to escape */
+  var suppressLockClick = false;
   (function () {
     var btn = $('#btnLock'), timer = null;
-    function start() { timer = setTimeout(function () { if (R.locked) { exitLock(); toast('تم إلغاء القفل'); } }, 1600); }
+    function start() {
+      timer = setTimeout(function () {
+        if (R.locked) {
+          suppressLockClick = true;
+          setTimeout(function () { suppressLockClick = false; }, 700);
+          exitLock(); toast('تم إلغاء القفل');
+        }
+      }, 1600);
+    }
     function stop() { clearTimeout(timer); }
     ['mousedown', 'touchstart'].forEach(function (e) { btn.addEventListener(e, start, { passive: true }); });
     ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(function (e) { btn.addEventListener(e, stop, { passive: true }); });
@@ -691,7 +702,7 @@
     $('#btnNextPage').onclick = function () { goPage(1); };
     $('#btnPlay').onclick = toggleAudio;
     $('#btnLock').onclick = function () {
-      if (R.locked) return;
+      if (suppressLockClick || R.locked) return;
       enterLock();
     };
     $('#btnDone').onclick = function () {
