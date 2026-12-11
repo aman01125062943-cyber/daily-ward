@@ -476,6 +476,7 @@
     var k = R.ayahs[R.qi];
     if (!k) return;
     audio.src = ayahUrl(k);
+    fetchSegments(k);
     var pr = audio.play();
     if (pr && pr.catch) pr.catch(function () {});
     R.playing = true;
@@ -578,6 +579,33 @@
     var o = WM.words[i];
     if (!o) return;
     o.el.classList.add('cur');
+  }
+
+  var SEG = {};
+  function applySegments(k) {
+    if (!SEG[k] || !SEG[k].length || !WM.words.length) return;
+    var n = WM.words.length, m = SEG[k].length;
+    WM.words.forEach(function (o, idx) {
+      var si = Math.min(m - 1, Math.floor(idx * m / n));
+      o.at = SEG[k][si].b;
+    });
+    WM.words[WM.words.length - 1].at = 1;
+  }
+
+  function fetchSegments(k) {
+    if (Object.prototype.hasOwnProperty.call(SEG, k)) return;
+    SEG[k] = null;
+    fetch('https://api.quran.com/api/v4/recitations/9/by_ayah/' + k + '?fields=segments')
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var af = (j.audio_files || [])[0];
+        var seg = af && af.segments;
+        if (!seg || !seg.length) return;
+        var total = seg[seg.length - 1][3] || 1;
+        SEG[k] = seg.map(function (x) { return { a: x[2] / total, b: x[3] / total }; });
+        if (WM.k === k) applySegments(k);
+      })
+      .catch(function () {});
   }
 
   function karaoke() {
