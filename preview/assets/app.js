@@ -1711,41 +1711,57 @@
     return pages[0];
   }
 
+  var CSS_CACHE = null;
+  function getCssText() {
+    if (CSS_CACHE) return Promise.resolve(CSS_CACHE);
+    return fetch('assets/app.css').then(function (r) { return r.text(); }).then(function (t) {
+      CSS_CACHE = t;
+      return t;
+    }).catch(function () { return ''; });
+  }
+
+  function pageToSvgUrl(pageEl, cssText, w, h) {
+    var clone = pageEl.cloneNode(true);
+    clone.style.position = 'absolute';
+    clone.style.inset = '0';
+    clone.style.width = w + 'px';
+    clone.style.height = h + 'px';
+    clone.style.margin = '0';
+    var inner = new XMLSerializer().serializeToString(clone);
+    var svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' +
+        '<foreignObject width="100%" height="100%">' +
+          '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + w + 'px;height:' + h + 'px;position:relative;direction:rtl;background:#FFFDF6">' +
+            '<style>' + cssText + '</style>' +
+            inner +
+          '</div>' +
+        '</foreignObject>' +
+      '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
   function drawPageToCanvas(pageEl) {
     var r = pageEl.getBoundingClientRect();
-    var scale = 2;
+    var w = Math.round(r.width), h = Math.round(r.height), scale = 2;
     var cv = document.createElement('canvas');
-    cv.width = Math.round(r.width * scale);
-    cv.height = Math.round(r.height * scale);
+    cv.width = w * scale;
+    cv.height = h * scale;
     var ctx = cv.getContext('2d');
-    ctx.scale(scale, scale);
-    var bg = ctx.createLinearGradient(0, 0, 0, r.height);
-    bg.addColorStop(0, '#FFFDF6');
-    bg.addColorStop(0.65, '#F8F1E1');
-    bg.addColorStop(1, '#F3E9D6');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, r.width, r.height);
-    ctx.strokeStyle = 'rgba(195,154,78,.55)';
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(0.7, 0.7, r.width - 1.4, r.height - 1.4);
-
-    var nodes = $$('.page-head span, .page-foot span, .line .sname, .line .basmala, .line .w, .line .end', pageEl);
-    nodes.forEach(function (el) {
-      var t = (el.textContent || '').trim();
-      if (!t) return;
-      var b = el.getBoundingClientRect();
-      if (b.width < 1 || b.height < 1) return;
-      var cs = getComputedStyle(el);
-      var size = parseFloat(cs.fontSize) || 16;
-      var weight = cs.fontWeight || '400';
-      var fam = cs.fontFamily || "'Amiri Quran','Amiri',serif";
-      ctx.font = weight + ' ' + size + 'px ' + fam;
-      ctx.fillStyle = cs.color || '#12231C';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(t, b.right - r.left - 1, b.top - r.top + b.height / 2);
+    return getCssText().then(function (css) {
+      return new Promise(function (resolve, reject) {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            ctx.fillStyle = '#FFFDF6';
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.drawImage(img, 0, 0, cv.width, cv.height);
+            resolve(cv);
+          } catch (e) { reject(e); }
+        };
+        img.onerror = function () { reject(new Error('svg load')); };
+        img.src = pageToSvgUrl(pageEl, css, w, h);
+      });
     });
-    return cv;
   }
 
   function downloadBlob(blob, name) {
@@ -1764,8 +1780,6 @@
     var pg = R.pages[R.idx];
     if (!pageEl || !pg) { toast('مفيش صفحة مفتوحة'); return; }
     var name = 'ward-juz' + pad(R.juz, 2) + '-page' + pg.p + '.png';
-    var cv;
-    try { cv = drawPageToCanvas(pageEl); } catch (e) { toast('تعذّر تجهيز الصورة'); return; }
     var finish = function (blob) {
       if (!blob) { toast('تعذّر تجهيز الصورة'); return; }
       var file = null;
@@ -1776,8 +1790,10 @@
       }
       downloadBlob(blob, name);
     };
-    if (cv.toBlob) cv.toBlob(finish, 'image/png');
-    else finish(null);
+    drawPageToCanvas(pageEl).then(function (cv) {
+      if (cv.toBlob) cv.toBlob(finish, 'image/png');
+      else finish(null);
+    }).catch(function () { toast('تعذّر تجهيز الصورة'); });
   }
 
   /* ---------------- entry pages (/ward, /adhkar) ---------------- */
