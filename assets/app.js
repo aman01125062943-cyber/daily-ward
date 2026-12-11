@@ -1097,17 +1097,132 @@
     }
   }
 
+  var lbTrack = 'khatma';
+
+  function myRangeTotals(days) {
+    var keys = rangeKeys(days), portions = 0, dhikr = 0, ayahs = 0;
+    keys.forEach(function (k) {
+      var d = log[k];
+      if (!d) return;
+      portions += (d.done || []).length;
+      ayahs += d.ayahs || 0;
+      Object.keys(d.adhkar || {}).forEach(function (id) { dhikr += d.adhkar[id] || 0; });
+    });
+    return { portions: portions, dhikr: dhikr, ayahs: ayahs };
+  }
+
+  function leaderboardRows(track) {
+    var rows = [];
+    if (!user || !user.sub) return rows;
+    var t = myRangeTotals(statsRange);
+    rows.push({
+      id: user.sub,
+      name: user.name || 'أنا',
+      given: user.given || '',
+      picture: user.picture || '',
+      me: true,
+      value: track === 'khatma' ? t.portions : t.dhikr,
+      extra: track === 'khatma' ? (arNum(t.ayahs) + ' آية') : ''
+    });
+    rows.sort(function (a, b) { return b.value - a.value; });
+    return rows;
+  }
+
+  function lbValueLabel(track, v) {
+    if (track === 'khatma') return arNum(v) + ' نصيب';
+    return arNum(v) + ' ذكر';
+  }
+
   function renderLeaderboard() {
     var host = $('#leaderboard');
     var hint = $('#lbHint');
     if (!host) return;
+    var track = lbTrack;
+    var rows = leaderboardRows(track);
+    var total = rows.length;
+    var myRank = 0;
+    rows.forEach(function (r, i) { if (r.me) myRank = i + 1; });
+
+    var head =
+      '<div class="lb-head">' +
+        '<div class="lb-tracks" id="lbTracks">' +
+          '<button data-track="khatma"' + (track === 'khatma' ? ' class="on"' : '') + '>الختمة</button>' +
+          '<button data-track="dhikr"' + (track === 'dhikr' ? ' class="on"' : '') + '>الذاكرين</button>' +
+        '</div>' +
+        (myRank ? '<span class="lb-mine">دورك: ' + arNum(myRank) + ' من ' + arNum(total) + '</span>' : '') +
+      '</div>';
+
     if (!user || !user.sub) {
       if (hint) hint.textContent = 'للمسجلين';
-      host.innerHTML = '<div class="lb-empty">الترتيب بيظهر للمسجلين بس، عشان يبقى حقيقي. سجّل بجوجل من الكارت اللي فوق.</div>';
+      host.innerHTML = head +
+        '<div class="lb-signin">' +
+          '<p>سجّل بجوجل عشان تدخل الترتيب ويبان دورك.</p>' +
+          '<div id="lbGsi" class="gsi-wrap"></div>' +
+          '<p class="lb-note" id="lbGsiNote">التسجيل اختياري — الورد والأذكار شغالين من غير حساب.</p>' +
+        '</div>';
+      wireLbTracks();
+      var ok = initGoogle();
+      if (ok) {
+        try { google.accounts.id.renderButton($('#lbGsi'), { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ar' }); }
+        catch (e) { ok = false; }
+      }
+      setTimeout(function () {
+        var box = $('#lbGsi');
+        if (!box) return;
+        if (box.children.length) return;
+        box.innerHTML = '<button class="gbtn" id="lbSignInBtn">' +
+          '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.2Z"/><path fill="#34A853" d="M12 22c2.7 0 4.9-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14Z"/><path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.8-2.8A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.6 9.4 6 12 6Z"/></svg>' +
+          '<span>سجّل بجوجل</span></button>';
+        var n = $('#lbGsiNote');
+        if (n) n.textContent = 'التسجيل اختياري — لو الزرار مش شغال، افتح الصفحة على النت وجرب تاني.';
+        var b = $('#lbSignInBtn');
+        if (b) b.onclick = function () {
+          if (window.google && google.accounts && google.accounts.id) {
+            try { google.accounts.id.prompt(); return; } catch (e) {}
+          }
+          toast('زرار جوجل محتاج نت أول مرة');
+        };
+      }, 600);
       return;
     }
-    if (hint) hint.textContent = 'قريب';
-    host.innerHTML = '<div class="lb-empty">محتاجين قاعدة بيانات مشتركة نستقبل فيها أرقام المسجلين. مش بنعرض أرقام مش حقيقية — أول ما تتوصل، مركزك هيظهر هنا.</div>';
+
+    if (hint) hint.textContent = track === 'khatma' ? 'الأنصبة المكتملة' : 'عدد الأذكار';
+    var list = rows.map(function (r, i) {
+      var rank = i + 1;
+      var cls = 'lb-row' + (r.me ? ' me' : '') + (rank === 1 ? ' first' : '');
+      var av = r.picture
+        ? '<img class="lb-av" src="' + r.picture + '" alt="" referrerpolicy="no-referrer">'
+        : '<span class="lb-av ph">' + (r.given || r.name || '؟').slice(0, 1) + '</span>';
+      return '<div class="' + cls + '">' +
+          '<span class="lb-rank">' + arNum(rank) + '</span>' +
+          av +
+          '<span class="lb-name">' + (r.name || 'أنا') +
+            (rank === 1 ? '<span class="lb-crown">الأول</span>' : '') +
+            (r.me ? '<span class="lb-you">أنت</span>' : '') +
+          '</span>' +
+          '<span class="lb-val">' + lbValueLabel(track, r.value) + (r.extra ? '<small>' + r.extra + '</small>' : '') + '</span>' +
+        '</div>';
+    }).join('');
+
+    var mineRow = rows[myRank - 1];
+    host.innerHTML = head +
+      '<div class="lb-list">' + list + '</div>' +
+      (myRank ? '<div class="lb-mine-bar">دورك: ' + arNum(myRank) + ' من ' + arNum(total) + ' — ' + lbValueLabel(track, mineRow ? mineRow.value : 0) + '</div>' : '') +
+      '<p class="lb-note">' + (total === 1
+        ? 'لسه مفيش حد تاني في القائمة. أول ما قاعدة البيانات المشتركة تشتغل، باقي المسجلين هيظهروا هنا بنفس الشكل.'
+        : 'الترتيب بيتحدّث مع كل نصيب وذكر.') + '</p>';
+    wireLbTracks();
+  }
+
+  function wireLbTracks() {
+    var t = $('#lbTracks');
+    if (!t) return;
+    $$('#lbTracks button').forEach(function (b) {
+      b.onclick = function () {
+        lbTrack = b.getAttribute('data-track');
+        renderLeaderboard();
+      };
+    });
   }
 
   /* ---------------- stats ---------------- */
@@ -1579,8 +1694,22 @@
     }).catch(function () {});
   }
 
+  function watchGsi() {
+    var fire = function () {
+      if (!$('#view-stats') || $('#view-stats').hidden) return;
+      renderAccount(); renderLeaderboard();
+    };
+    var tries = 0;
+    var tick = setInterval(function () {
+      tries++;
+      if (window.google && google.accounts && google.accounts.id) { clearInterval(tick); fire(); return; }
+      if (tries > 20) clearInterval(tick);
+    }, 400);
+  }
+
   function boot() {
     bind();
+    watchGsi();
     registerSW();
     loadIndex().then(function () {
       return Promise.all([loadAdhkar(), loadQuarters()]);
