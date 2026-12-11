@@ -729,6 +729,102 @@
     paintDhikr();
   }
 
+  /* ---------------- account (Google Sign-In) ---------------- */
+  var USER_KEY = 'ward.user.v1';
+  var user = readJSON(USER_KEY, null);
+  var CFG = window.WARD_CONFIG || {};
+
+  function b64utf8(b64) {
+    var bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  function onGoogleCredential(resp) {
+    try {
+      var payload = JSON.parse(b64utf8(resp.credential.split('.')[1]));
+      user = {
+        sub: payload.sub,
+        name: payload.name || '',
+        given: payload.given_name || '',
+        email: payload.email || '',
+        picture: payload.picture || '',
+        at: Date.now()
+      };
+      writeJSON(USER_KEY, user);
+      renderAccount();
+      renderLeaderboard();
+      toast('أهلًا ' + (user.given || user.name));
+    } catch (e) {
+      toast('مش عارف أكمّل تسجيل الدخول');
+    }
+  }
+
+  function initGoogle() {
+    if (!CFG.googleClientId) return false;
+    if (!(window.google && google.accounts && google.accounts.id)) return false;
+    try {
+      google.accounts.id.initialize({
+        client_id: CFG.googleClientId,
+        callback: onGoogleCredential,
+        auto_select: false,
+        cancel_on_tap_outside: true
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function renderAccount() {
+    var box = $('#accountBox');
+    if (!box) return;
+    if (user && user.email) {
+      box.innerHTML =
+        '<div class="acc-row">' +
+          (user.picture ? '<img class="acc-avatar" src="' + user.picture + '" alt="" referrerpolicy="no-referrer">' : '<span class="acc-avatar ph"></span>') +
+          '<div class="acc-txt"><strong>' + (user.name || 'مسجل') + '</strong><small>' + user.email + '</small></div>' +
+          '<button class="btn ghost sm" id="btnSignOut">خروج</button>' +
+        '</div>' +
+        '<p class="acc-note">تسجيل الدخول بيحفظ اسمك وبريدك على جهازك. الأرقام بتتزامن لما قاعدة البيانات تتوصل.</p>';
+      var out = $('#btnSignOut');
+      if (out) out.onclick = function () {
+        user = null;
+        try { localStorage.removeItem(USER_KEY); } catch (e) {}
+        if (window.google && google.accounts && google.accounts.id) { try { google.accounts.id.disableAutoSelect(); } catch (e) {} }
+        renderAccount(); renderLeaderboard(); toast('خرجت من الحساب');
+      };
+      return;
+    }
+    box.innerHTML =
+      '<div class="acc-row"><div class="acc-txt"><strong>سجّل بجوجل</strong>' +
+      '<small>عشان تظهر في الترتيب وتلاقي أرقامك على أي جهاز</small></div></div>' +
+      '<div id="gsiBtn" class="gsi-wrap"></div>' +
+      '<p class="acc-note" id="gsiNote">التسجيل اختياري — كل حاجة شغالة من غير حساب.</p>';
+    var ok = initGoogle();
+    if (ok) {
+      try {
+        google.accounts.id.renderButton($('#gsiBtn'), { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ar' });
+      } catch (e) { ok = false; }
+    }
+    if (!ok) {
+      var note = $('#gsiNote');
+      if (note) note.textContent = 'زرار جوجل مش محمّل (محتاج نت أول مرة). جرّب بعد ما النت يرجع.';
+    }
+  }
+
+  function renderLeaderboard() {
+    var host = $('#leaderboard');
+    var hint = $('#lbHint');
+    if (!host) return;
+    if (!user || !user.sub) {
+      if (hint) hint.textContent = 'للمسجلين';
+      host.innerHTML = '<div class="lb-empty">الترتيب بيظهر للمسجلين بس، عشان يبقى حقيقي. سجّل بجوجل من الكارت اللي فوق.</div>';
+      return;
+    }
+    if (hint) hint.textContent = 'قريب';
+    host.innerHTML = '<div class="lb-empty">محتاجين قاعدة بيانات مشتركة نستقبل فيها أرقام المسجلين. مش بنعرض أرقام مش حقيقية — أول ما تتوصل، مركزك هيظهر هنا.</div>';
+  }
+
   /* ---------------- stats ---------------- */
   var statsTab = 'all', statsRange = 30;
   var PALETTE = ['#C0553F', '#12463A', '#8E5BB5', '#C39A4E', '#6FB3A0', '#2A7A65', '#3B6FB5', '#8A5A3B', '#C2547E', '#4E7A2E', '#0D3B2B'];
@@ -915,7 +1011,7 @@
     setNavActive(h);
     if (h === '#/home') renderHome();
     if (h === '#/adhkar') renderAdhkar();
-    if (h === '#/stats') { renderStats(); }
+    if (h === '#/stats') { renderStats(); renderAccount(); renderLeaderboard(); }
     window.scrollTo(0, 0);
   }
 

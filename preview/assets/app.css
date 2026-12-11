@@ -366,3 +366,16 @@ body.lockmode{position:fixed;inset:0;width:100%}
 
 .p-ayah{display:block;font-size:11.5px;color:#8A6A2A;margin-top:1px}
 html[data-theme="dark"] .p-ayah{color:var(--gold-2)}
+
+/* account card */
+.card.account{padding:14px 16px;margin:6px 0 14px}
+.acc-row{display:flex;align-items:center;gap:12px}
+.acc-avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;flex:0 0 auto;background:rgba(18,35,28,.08)}
+.acc-avatar.ph{display:inline-block}
+.acc-txt{flex:1;min-width:0}
+.acc-txt strong{display:block;font-size:14.5px}
+.acc-txt small{display:block;font-size:12px;color:var(--muted);word-break:break-all}
+.acc-note{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.8}
+.gsi-wrap{margin-top:12px;display:flex;justify-content:center}
+.lb-empty{background:var(--paper);border:1px dashed rgba(18,35,28,.18);border-radius:var(--r-md);padding:16px;font-size:13px;color:var(--muted);line-height:1.9;text-align:center}
+html[data-theme="dark"] .lb-empty{background:#152420;border-color:rgba(255,255,255,.14)}
