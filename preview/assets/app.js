@@ -10,7 +10,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'auto', sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1 }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'auto', sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -104,6 +104,11 @@
   function isPastDay(date) { return startOfDay(date).getTime() < startOfDay(new Date()).getTime(); }
   function isToday(date) { return startOfDay(date).getTime() === startOfDay(new Date()).getTime(); }
 
+  function manualJuz() {
+    var m = parseInt(settings.manualJuz, 10);
+    return (m >= 1 && m <= 30) ? m : 0;
+  }
+
   function juzForDate(date) {
     var days = Math.round((startOfDay(date) - startOfDay(START_DAY)) / 86400000);
     return ((days % 30) + 30) % 30 + 1;
@@ -172,7 +177,9 @@
   function renderHome() {
     var w = VIEW_DAY ? wardFor(VIEW_DAY) : activeWard();
     var dayKey = dayKeyOf(w.date);
-    var juz = juzForDate(w.date);
+    var cycleJuz = juzForDate(w.date);
+    var mj = manualJuz();
+    var juz = mj || cycleJuz;
     var jd = INDEX.juzs[juz - 1];
 
     var today = new Date();
@@ -183,20 +190,20 @@
     } catch (e) {}
     $('#todayLine').textContent = fmtLong.format(today) + (fmtHijri ? ' · ' + fmtHijri.format(today) : '');
 
-    $('#heroJuz').textContent = 'الجزء ' + JUZ_NAMES[juz - 1];
+    $('#heroJuz').textContent = 'الجزء ' + JUZ_NAMES[cycleJuz - 1];
     $('#heroDay').textContent = fmtLong.format(w.date);
-    $('#heroHizb').textContent = 'الحزب ' + arNum(juz * 2 - 1) + '–' + arNum(juz * 2);
-    $('#heroImg').style.backgroundImage = 'url("' + imageFor(juz) + '")';
+    $('#heroHizb').textContent = 'الحزب ' + arNum(cycleJuz * 2 - 1) + '–' + arNum(cycleJuz * 2);
+    $('#heroImg').style.backgroundImage = 'url("' + imageFor(cycleJuz) + '")';
 
     var doneCount = 0;
-    for (var i = 0; i < 5; i++) if (portionDone(juz, i, dayKey)) doneCount++;
-    var nx = nextUnfinished(juz, w.times, dayKey, w.date);
+    for (var i = 0; i < 5; i++) if (portionDone(cycleJuz, i, dayKey)) doneCount++;
+    var nx = nextUnfinished(cycleJuz, w.times, dayKey, w.date);
 
     $('#heroTitle').textContent = doneCount === 5 ? 'وردك كامل النهاردة' : 'وردك النهاردة';
     var sub;
-    if (doneCount === 5) sub = 'تمّ الجزء ' + JUZ_NAMES[juz - 1] + ' كامل. تقبّل الله.';
+    if (doneCount === 5) sub = 'تمّ الجزء ' + JUZ_NAMES[cycleJuz - 1] + ' كامل. تقبّل الله.';
     else if (nx >= 0) {
-      var pp = portionsOf(juz)[nx];
+      var pp = portionsOf(cycleJuz)[nx];
       sub = 'نصيب ' + PRAYERS[nx].label + ' · ' + ayahRangeLabel(pp.from, pp.to) + ' · صفحة ' + arNum(pp.p1) + ' إلى ' + arNum(pp.p2);
     }
     else if (lockedIdx >= 0) sub = 'نصيب ' + PRAYERS[lockedIdx].label + ' هيفتح ' + fmtT(w.times[PRAYERS[lockedIdx].key]);
@@ -209,12 +216,30 @@
     $('#ringTxt').textContent = arNum(doneCount) + '/' + arNum(5);
 
     $('#btnContinue').textContent = doneCount === 5 ? 'افتح الجزء' : (nx >= 0 ? 'افتح نصيب ' + PRAYERS[nx].name : 'استعرض الأنصبة');
-    $('#btnContinue').onclick = function () { openReader(juz, nx >= 0 ? nx : 0, w.date); };
+    $('#btnContinue').onclick = function () { openReader(cycleJuz, nx >= 0 ? nx : 0, w.date); };
+
+    $('#portionsTitle').textContent = mj ? 'أنصبة الجزء ' + JUZ_NAMES[mj - 1] : 'أنصبة اليوم';
+    var pickT = $('#juzPickTitle'), pickS = $('#juzPickSub'), pickC = $('#juzPickCta');
+    if (mj) {
+      var mFirst = portionsOf(mj)[0], mLast = portionsOf(mj)[4];
+      pickT.textContent = 'اختيار يدوي · الجزء ' + JUZ_NAMES[mj - 1];
+      pickS.textContent = 'الحزب ' + arNum(mj * 2 - 1) + '–' + arNum(mj * 2) + ' · ' + ayahRangeLabel(mFirst.from, mLast.to);
+      pickC.textContent = 'تغيير';
+    } else {
+      pickT.textContent = 'اختار جزء من ١ لـ٣٠';
+      pickS.textContent = 'تفتح أي جزء في أي وقت — ورد النهاردة بيفضل زي ما هو';
+      pickC.textContent = 'اختار';
+    }
 
     var hint = '';
     var lockedIdx = -1;
     for (var li = 0; li < 5; li++) { if (!portionUnlocked(li, w.times, w.date)) { lockedIdx = li; break; } }
-    if (doneCount === 5) hint = 'خلصت وردك ✓';
+    if (mj) {
+      var mDone = 0;
+      for (var mi = 0; mi < 5; mi++) if (portionDone(mj, mi, dayKey)) mDone++;
+      hint = mDone === 5 ? 'خلصت الجزء ✓' : (lockedIdx >= 0 ? 'فاضل نصيب ' + PRAYERS[lockedIdx].name : 'مفتوح الآن');
+    }
+    else if (doneCount === 5) hint = 'خلصت وردك ✓';
     else if (lockedIdx >= 0) hint = 'فاضل نصيب ' + PRAYERS[lockedIdx].name + ' يفتح ' + fmtT(w.times[PRAYERS[lockedIdx].key]);
     else hint = 'مفتوح الآن';
     $('#portionHint').textContent = hint;
@@ -656,6 +681,33 @@
     var i = WM.words.length - 1;
     for (var j = 0; j < WM.words.length; j++) { if (f < WM.words[j].at) { i = j; break; } }
     if (i !== WM.i) { WM.i = i; paintWord(i); }
+  }
+
+  function renderJuzGrid() {
+    var host = $('#juzGrid');
+    if (!host) return;
+    host.innerHTML = '';
+    var cur = manualJuz();
+    for (var n = 1; n <= 30; n++) {
+      (function (num) {
+        var b = document.createElement('button');
+        b.className = 'juz-cell' + (cur === num ? ' on' : '');
+        b.innerHTML = '<span class="jc-num">' + arNum(num) + '</span><span class="jc-hizb">حزب ' + arNum(num * 2 - 1) + '–' + arNum(num * 2) + '</span>';
+        b.onclick = function () {
+          settings.manualJuz = num;
+          saveSettings();
+          $('#juzSheet').hidden = true;
+          renderHome();
+          toast('فتحت الجزء ' + JUZ_NAMES[num - 1] + ' — اختيار يدوي');
+        };
+        host.appendChild(b);
+      })(n);
+    }
+  }
+
+  function openJuzSheet() {
+    renderJuzGrid();
+    $('#juzSheet').hidden = false;
   }
 
   function paintModeSheet() {
@@ -1408,6 +1460,15 @@
     $('#btnPrevPage').onclick = function () { goPage(-1); };
     $('#btnNextPage').onclick = function () { goPage(1); };
     $('#btnPlay').onclick = toggleAudio;
+    $('#juzPickCard').onclick = openJuzSheet;
+    $('#btnJuzToday').onclick = function () {
+      settings.manualJuz = null;
+      saveSettings();
+      $('#juzSheet').hidden = true;
+      renderHome();
+      toast('رجعت لورد النهاردة');
+    };
+    $('#juzSheet').addEventListener('click', function (e) { if (e.target === $('#juzSheet')) $('#juzSheet').hidden = true; });
     $('#btnModes').onclick = openModeSheet;
     $('#btnCloseModeSheet').onclick = function () { $('#modeSheet').hidden = true; };
     $('#modeSheet').addEventListener('click', function (e) { if (e.target === $('#modeSheet')) $('#modeSheet').hidden = true; });
