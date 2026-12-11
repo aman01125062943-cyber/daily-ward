@@ -158,6 +158,14 @@
     var s = INDEX && INDEX.surahs[n - 1];
     return s ? s.name : 'سورة ' + n;
   }
+  function ayahRangeLabel(f, t) {
+    if (!f || !t) return '';
+    var fp = String(f).split(':'), tp = String(t).split(':');
+    var fs = surahName(+fp[0]), ts = surahName(+tp[0]);
+    if (+fp[0] === +tp[0]) return fs + ' ' + arNum(+fp[1]) + '–' + arNum(+tp[1]);
+    return fs + ' ' + arNum(+fp[1]) + ' – ' + ts + ' ' + arNum(+tp[1]);
+  }
+
   function imageFor(juz) { return 'img/ward-' + pad(((juz - 1) % 10) + 1, 2) + '.jpg'; }
 
   /* ---------------- home ---------------- */
@@ -177,6 +185,7 @@
 
     $('#heroJuz').textContent = 'الجزء ' + JUZ_NAMES[juz - 1];
     $('#heroDay').textContent = fmtLong.format(w.date);
+    $('#heroHizb').textContent = 'الحزب ' + arNum(juz * 2 - 1) + '–' + arNum(juz * 2);
     $('#heroImg').style.backgroundImage = 'url("' + imageFor(juz) + '")';
 
     var doneCount = 0;
@@ -186,7 +195,10 @@
     $('#heroTitle').textContent = doneCount === 5 ? 'وردك كامل النهاردة' : 'وردك النهاردة';
     var sub;
     if (doneCount === 5) sub = 'تمّ الجزء ' + JUZ_NAMES[juz - 1] + ' كامل. تقبّل الله.';
-    else if (nx >= 0) sub = 'نصيب ' + PRAYERS[nx].label + ' · صفحة ' + arNum(portionsOf(juz)[nx].p1) + ' إلى ' + arNum(portionsOf(juz)[nx].p2);
+    else if (nx >= 0) {
+      var pp = portionsOf(juz)[nx];
+      sub = 'نصيب ' + PRAYERS[nx].label + ' · ' + ayahRangeLabel(pp.from, pp.to) + ' · صفحة ' + arNum(pp.p1) + ' إلى ' + arNum(pp.p2);
+    }
     else if (lockedIdx >= 0) sub = 'نصيب ' + PRAYERS[lockedIdx].label + ' هيفتح ' + fmtT(w.times[PRAYERS[lockedIdx].key]);
     else sub = 'كل الأنصبة مفتوحة';
     $('#heroSub').textContent = sub;
@@ -223,7 +235,8 @@
         '<span class="p-ico"><svg viewBox="0 0 24 24" fill="none">' + PRAYER_ICONS[pr.key] + '</svg></span>' +
         '<span class="p-main">' +
           '<span class="p-title">' + pr.label + (done ? ' <svg viewBox="0 0 24 24" width="15" height="15" fill="none"><path d="M5 12.5 10 17.5 19 7" stroke="#1F6B45" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '') + '</span>' +
-          '<span class="p-sub">' + (at != null ? fmtT(at) : '—') + ' · صفحة ' + arNum(p.p1) + '–' + arNum(p.p2) + ' · ' + arNum(p.pages) + ' صفحة</span>' +
+          '<span class="p-sub">' + (at != null ? fmtT(at) : '—') + ' · صفحة ' + arNum(p.p1) + '–' + arNum(p.p2) + '</span>' +
+          '<span class="p-ayah">' + ayahRangeLabel(p.from, p.to) + '</span>' +
         '</span>' +
         '<span class="p-state ' + chip + '">' + state + '</span>';
       el.onclick = function () {
