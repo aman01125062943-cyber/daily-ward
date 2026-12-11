@@ -38,8 +38,8 @@ p{margin:0}
 .brand .sub{color:var(--muted);font-size:12.5px;margin-top:1px}
 .brand-mark{width:40px;height:40px;border-radius:14px;background:linear-gradient(160deg,var(--green-2),var(--green));color:var(--gold-2);display:grid;place-items:center;box-shadow:0 6px 16px rgba(13,59,46,.22)}
 .brand-mark svg{width:24px;height:24px}
-.icon-btn{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:var(--green);background:rgba(255,255,255,.7);border:1px solid var(--line)}
-.icon-btn svg{width:21px;height:21px}
+.icon-btn{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:var(--green);background:rgba(255,255,255,.7);border:1px solid var(--line)}
+.icon-btn svg{width:22px;height:22px}
 .icon-btn.light{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.16);color:#F6F1E4}
 .icon-btn:active{transform:scale(.94)}
 
@@ -360,3 +360,6 @@ body.lockmode{position:fixed;inset:0;width:100%}
 /* quarter mark */
 .qmark{color:#B08A3E;font-size:.92em;margin:0 .1em;font-family:'Amiri',serif;line-height:1}
 .page-head .pg-q{font-size:10px;color:#8A6A2A;background:rgba(195,154,78,.16);border-radius:99px;padding:1px 7px}
+
+.doc-links{display:flex;gap:8px;justify-content:center;align-items:center;font-size:12.5px;color:var(--muted);padding:12px 0 10px}
+.doc-links a{color:var(--muted);text-decoration:none;border-bottom:1px dotted rgba(18,35,28,.2)}
