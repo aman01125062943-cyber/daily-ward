@@ -1110,7 +1110,7 @@
           '<div class="acc-txt"><strong>' + (user.name || 'مسجل') + '</strong><small>' + user.email + '</small></div>' +
           '<button class="btn ghost sm" id="btnSignOut">خروج</button>' +
         '</div>' +
-        '<p class="acc-note">تسجيل الدخول بيحفظ اسمك وبريدك على جهازك. الأرقام بتتزامن لما قاعدة البيانات تتوصل.</p>';
+        '<p class="acc-note">الاسم والإيميل محفوظين على جهازك.</p>';
       var out = $('#btnSignOut');
       if (out) out.onclick = function () {
         user = null;
