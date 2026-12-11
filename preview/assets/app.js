@@ -284,7 +284,7 @@
       updateReaderChrome();
       if (juz < 30) loadJuz(juz + 1).catch(function () {});
     }).catch(function (err) {
-      toast('تعذر تحميل صفحات الجزء، جرّب تاني');
+      toast('تعذّر تحميل صفحات الجزء، جرّب تاني');
       console.error(err);
     });
   }
@@ -478,7 +478,7 @@
       setTimeout(function () { audio.src = ayahUrl(k) + '?r=1'; var p = audio.play(); if (p && p.catch) p.catch(function () {}); }, 700);
     } else {
       pauseAudio();
-      toast('الصوت مش راضي يحمّل — اتأكد من النت');
+      toast('الصوت مش عارف يحمّل — اتأكد من النت');
     }
   });
 
@@ -497,7 +497,7 @@
       navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {});
     }
     history.pushState({ wardLock: 1 }, '');
-    toast('وضع الورد: الشاشة مقفولة عليك لحد ما تخلص', 2600);
+    toast('الشاشة مقفولة لحد ما تخلّص نصيبك', 2600);
   }
 
   function exitLock() {
@@ -549,7 +549,7 @@
         host.appendChild(el);
       });
       $('#adhkarSub').textContent = 'النهاردة: ' + arNum(total) + ' ذكر';
-    }).catch(function () { toast('تعذر تحميل الأذكار'); });
+    }).catch(function () { toast('تعذّر تحميل الأذكار، جرّب تاني'); });
   }
 
   /* ---------------- dhikr screen + tasbih ---------------- */
@@ -640,7 +640,7 @@
       $('#dhikrText').textContent = it.text;
       buildBeads();
       paintDhikr();
-    }).catch(function () { toast('تعذر تحميل الذكر'); });
+    }).catch(function () { toast('تعذّر تحميل الذكر، جرّب تاني'); });
   }
 
   function tapDhikr() {
@@ -651,7 +651,7 @@
     saveLog();
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
     var target = dhikrCur.target || 100;
-    if (n % target === 0) { playChime(); toast('تم ' + arNum(n) + ' — تقبل الله'); }
+    if (n % target === 0) { playChime(); toast('تم ' + arNum(n) + ' ذكر — تقبّل الله'); }
     else playClick();
     paintDhikr();
   }
@@ -885,7 +885,7 @@
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
         toast('اتحفظت نسخة على جهازك');
-      } catch (err) { toast('مش قادر أصدّر النسخة'); }
+      } catch (err) { toast('مش عارف أصدّر النسخة'); }
     };
     var bi = $('#btnImport'), fi = $('#fileImport');
     if (bi && fi) {
@@ -897,7 +897,7 @@
         rd.onload = function () {
           try {
             var data = JSON.parse(String(rd.result));
-            if (!data || data.app !== 'daily-ward' || !data.log) { toast('الملف مش نسخة من الورد'); return; }
+            if (!data || data.app !== 'daily-ward' || !data.log) { toast('الملف ده مش نسخة من الورد'); return; }
             log = mergeLog(log, data.log);
             saveLog();
             if (data.settings && typeof data.settings === 'object') {
@@ -945,7 +945,7 @@
       var url = location.origin + location.pathname + '#/ward/' + PRAYERS[R.portion].key + '/' + dayKeyOf(R.day || new Date());
       var txt = 'ورد ' + PRAYERS[R.portion].name + ' — الجزء ' + JUZ_NAMES[R.juz - 1];
       if (navigator.share) { navigator.share({ title: 'الورد اليومي', text: txt, url: url }).catch(function () {}); }
-      else if (navigator.clipboard) { navigator.clipboard.writeText(url).then(function () { toast('اتنسخ لينك الورد'); }); }
+      else if (navigator.clipboard) { navigator.clipboard.writeText(url).then(function () { toast('اتنسخ لينك الورد على جهازك'); }); }
       else { toast(url, 4000); }
     };
     var deferredPrompt = null;
@@ -960,7 +960,7 @@
     var bi = $('#btnInstall');
     if (bi) bi.onclick = function () {
       if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; $('#installCard').hidden = true; }
-      else toast('من قائمة المتصفح: إضافة إلى الشاشة الرئيسية', 4200);
+      else toast('من قائمة المتصفح اختار «إضافة إلى الشاشة الرئيسية»', 4200);
     };
     var tb = $('#tasbihBtn');
     if (tb) tb.addEventListener('pointerdown', function () { tapDhikr(); });
@@ -1085,7 +1085,7 @@
       }, 60000);
     }).catch(function (err) {
       console.error(err);
-      toast('تعذر تحميل بيانات المصحف — راجع النت');
+      toast('تعذّر تحميل بيانات المصحف — راجع النت');
     });
   }
 
