@@ -546,6 +546,9 @@
           var cnt = el.querySelector('.d-count');
           cnt.innerHTML = arNum(dd.adhkar[it.id]) + '<small>من ' + arNum(it.target) + '</small>';
           if (dd.adhkar[it.id] >= it.target) el.classList.add('full');
+          var tot = 0;
+          Object.keys(dd.adhkar).forEach(function (k2) { tot += dd.adhkar[k2] || 0; });
+          $('#adhkarSub').textContent = 'النهاردة: ' + arNum(tot) + ' ذكر';
           if (navigator.vibrate) navigator.vibrate(8);
         };
         host.appendChild(el);
