@@ -10,7 +10,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'auto', sound: true }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'auto', sound: true, fontScale: 1 }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -323,6 +323,17 @@
     return html;
   }
 
+  var QUARTER = null;
+  function loadQuarters() {
+    if (QUARTER) return Promise.resolve(QUARTER);
+    return fetch('data/quarters.json').then(function (r) { return r.json(); }).then(function (d) {
+      var map = {};
+      (d.quarters || []).forEach(function (q) { if (q && q.key) map[q.key] = q.n; });
+      QUARTER = map;
+      return map;
+    }).catch(function () { QUARTER = {}; return QUARTER; });
+  }
+
   function renderPage(dir, animate) {
     var pg = R.pages[R.idx];
     if (!pg) return;
@@ -337,6 +348,28 @@
     var old = $$('.page', stage);
     stage.appendChild(page);
     fitPage(page);
+    if (QUARTER) {
+      var seen = {};
+      $$('.w', page).forEach(function (el) {
+        var a = el.getAttribute('data-a');
+        if (QUARTER[a] && !seen[a]) {
+          seen[a] = 1;
+          var m = document.createElement('span');
+          m.className = 'qmark';
+          m.setAttribute('title', 'بداية الربع ' + arNum(QUARTER[a]));
+          m.textContent = '\u06de';
+          el.parentNode.insertBefore(m, el);
+        }
+      });
+      var qn = Object.keys(seen);
+      if (qn.length) {
+        var chip = document.createElement('span');
+        chip.className = 'pg-q';
+        chip.textContent = 'ربع ' + arNum(QUARTER[qn[0]]);
+        var head = $('.page-head', page);
+        if (head) head.appendChild(chip);
+      }
+    }
     if (old.length) {
       setTimeout(function () { old.forEach(function (o) { o.remove(); }); }, 430);
     }
@@ -354,17 +387,25 @@
     var used = $$('.line', page).filter(function (l) { return !l.classList.contains('empty'); });
     var n = Math.max(used.length, 1);
     var slotH = h / n;
-    var fs = Math.min(w / 5.6, slotH / 1.24);
-    fs = Math.max(12, Math.min(fs, 46));
+    var scale = settings.fontScale || 1;
+    var fs = Math.min(w / 5.6, slotH / 1.24) * scale;
+    fs = Math.max(10, Math.min(fs, 64));
     var guard = 0;
-    while (guard++ < 24) {
-      lines.style.fontSize = fs + 'px';
-      var over = 0;
+    while (guard++ < 12) {
+      lines.style.fontSize = fs.toFixed(2) + 'px';
+      used.forEach(function (l) { l.style.fontSize = ''; });
       used.forEach(function (l) {
-        if (l.scrollWidth > l.clientWidth + 1) over = Math.max(over, l.scrollWidth / Math.max(l.clientWidth, 1));
+        var over = l.scrollWidth / Math.max(l.clientWidth, 1);
+        if (over > 1.004) {
+          var target = Math.max(fs * 0.86, fs / over);
+          l.style.fontSize = target.toFixed(2) + 'px';
+        }
       });
-      if (over <= 1.005) break;
-      fs = Math.max(9.5, fs / (over * 1.008));
+      var stillOver = false;
+      used.forEach(function (l) { if (l.scrollWidth > l.clientWidth + 1) stillOver = true; });
+      if (!stillOver) break;
+      fs = fs * 0.965;
+      used.forEach(function (l) { l.style.fontSize = ''; });
     }
   }
 
@@ -962,6 +1003,19 @@
       if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; $('#installCard').hidden = true; }
       else toast('من قائمة المتصفح اختار «إضافة إلى الشاشة الرئيسية»', 4200);
     };
+    var FSTEPS = [0.85, 1, 1.15, 1.3, 1.45];
+    function bumpFont(d) {
+      var i = FSTEPS.indexOf(settings.fontScale);
+      if (i < 0) i = 1;
+      i = Math.max(0, Math.min(FSTEPS.length - 1, i + d));
+      settings.fontScale = FSTEPS[i];
+      saveSettings();
+      var pg = $('#mushafStage .page');
+      if (pg) fitPage(pg);
+      toast('حجم الخط: ' + arNum(Math.round(FSTEPS[i] * 100)) + '٪', 1200);
+    }
+    if ($('#btnFontPlus')) $('#btnFontPlus').onclick = function () { bumpFont(1); };
+    if ($('#btnFontMinus')) $('#btnFontMinus').onclick = function () { bumpFont(-1); };
     var tb = $('#tasbihBtn');
     if (tb) tb.addEventListener('pointerdown', function () { tapDhikr(); });
     var bs = $('#btnDhikrSound');
@@ -1077,7 +1131,7 @@
     bind();
     registerSW();
     loadIndex().then(function () {
-      return loadAdhkar();
+      return Promise.all([loadAdhkar(), loadQuarters()]);
     }).then(function () {
       route();
       setInterval(function () {
