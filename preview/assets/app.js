@@ -1537,6 +1537,31 @@
     window.addEventListener('hashchange', route);
   }
 
+  /* ---------------- entry pages (/ward, /adhkar) ---------------- */
+  function applyEntry() {
+    var entry = document.body.getAttribute('data-entry');
+    if (!entry) return;
+    var h = location.hash || '';
+    if (entry === 'adhkar') {
+      if (!h || h === '#/home') location.hash = '#/adhkar';
+      return;
+    }
+    if (entry === 'ward') {
+      if (h && h !== '#/home') return;
+      var w = activeWard();
+      var j = juzForDate(w.date);
+      var key = dayKeyOf(w.date);
+      var idx = nextUnfinished(j, w.times, key, w.date);
+      if (idx < 0) {
+        var openIdx = -1;
+        for (var i = 0; i < 5; i++) if (portionUnlocked(i, w.times, w.date)) openIdx = i;
+        idx = openIdx >= 0 ? openIdx : -1;
+      }
+      if (idx >= 0) openReader(j, idx, w.date);
+      else renderHome();
+    }
+  }
+
   /* ---------------- boot ---------------- */
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
@@ -1561,6 +1586,7 @@
       return Promise.all([loadAdhkar(), loadQuarters()]);
     }).then(function () {
       route();
+      applyEntry();
       setInterval(function () {
         if (!document.hidden && !$('#reader').hidden === false) { /* keep light */ }
       }, 60000);
