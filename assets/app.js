@@ -305,8 +305,7 @@
     R.day = wardDate || new Date(); startedOnce = false; wasPaused = false;
     var rd = $('#reader');
     rd.hidden = false;
-    $('#readerTitle').textContent = 'الجزء ' + JUZ_NAMES[juz - 1];
-    $('#readerSub').textContent = PRAYERS[portion].label;
+    $('#readerTitle').textContent = 'الجزء ' + arNum(juz) + ' · ' + PRAYERS[portion].name;
     document.body.style.overflow = 'hidden';
     loadJuz(juz).then(function (data) {
       var p = INDEX.juzs[juz - 1].portions[portion];
@@ -504,7 +503,9 @@
     var pct = ((R.idx + 1) / total) * 100;
     $('#readerBar').style.width = pct.toFixed(1) + '%';
     var pg = R.pages[R.idx];
-    if (pg) $('#readerSub').textContent = PRAYERS[R.portion].label + ' · صفحة ' + arNum(pg.p) + ' من ' + arNum(R.pages[R.pages.length - 1].p);
+    if (pg) {
+      $('#readerTitle').textContent = 'الجزء ' + arNum(R.juz) + ' · ' + PRAYERS[R.portion].name + ' · ' + arNum(R.idx + 1) + '/' + arNum(R.pages.length);
+    }
     var atEnd = R.idx >= R.pages.length - 1;
     $('#doneBar').hidden = !atEnd || !isToday(R.day || new Date());
     $('#btnPrevPage').style.opacity = R.idx === 0 ? .35 : 1;
@@ -609,6 +610,45 @@
   function readMode() { return MODES[settings.readMode] ? settings.readMode : 'recite'; }
 
   var WM = { k: null, words: [], i: 0, timer: null, running: false };
+
+  var SPEEDS = [
+    { k: 0.65, n: 'بطيء' },
+    { k: 1.0, n: 'عادي' },
+    { k: 1.6, n: 'سريع' },
+    { k: 2.4, n: 'سريع جدًا' }
+  ];
+  function speedIdx() {
+    var i = parseInt(settings.speedIdx, 10);
+    return (i >= 0 && i < SPEEDS.length) ? i : 1;
+  }
+  function speedFactor() { return SPEEDS[speedIdx()].k; }
+  function paintSpeedLabel() {
+    var el = $('#speedLabel');
+    if (el) el.textContent = SPEEDS[speedIdx()].n;
+  }
+  function setSpeed(i) {
+    settings.speedIdx = i;
+    saveSettings();
+    paintSpeedLabel();
+    paintSpeedGrid();
+    if (WM.running) { if (WM.timer) { clearTimeout(WM.timer); WM.timer = null; } silentStep(); }
+  }
+  function paintSpeedGrid() {
+    var host = $('#speedGrid');
+    if (!host) return;
+    $$('#speedGrid button').forEach(function (b, i) { b.classList.toggle('on', i === speedIdx()); });
+  }
+  function renderSpeedGrid() {
+    var host = $('#speedGrid');
+    if (!host || host.children.length) { paintSpeedGrid(); return; }
+    SPEEDS.forEach(function (sp, i) {
+      var b = document.createElement('button');
+      b.textContent = sp.n;
+      b.onclick = function () { setSpeed(i); toast('سرعة التظليل: ' + sp.n); };
+      host.appendChild(b);
+    });
+    paintSpeedGrid();
+  }
 
   function stripTashkeel(s) {
     return String(s).replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '');
@@ -785,7 +825,7 @@
     if (!WM.words.length || WM.i >= WM.words.length) { silentNext(); return; }
     paintWord(WM.i);
     var letters = (stripTashkeel(WM.words[WM.i].el.textContent).match(/[\u0621-\u064A]/g) || []).length;
-    var ms = (260 + letters * 42) / (settings.readSpeed || 1);
+    var ms = (260 + letters * 42) / speedFactor();
     WM.i++;
     WM.timer = setTimeout(silentStep, Math.max(170, Math.min(1600, Math.round(ms))));
   }
@@ -1584,6 +1624,11 @@
       toast('رجعت لورد النهاردة');
     };
     $('#juzSheet').addEventListener('click', function (e) { if (e.target === $('#juzSheet')) $('#juzSheet').hidden = true; });
+    $('#btnSpeed').onclick = function () { renderSpeedGrid(); $('#speedSheet').hidden = false; };
+    $('#btnCloseSpeed').onclick = function () { $('#speedSheet').hidden = true; };
+    $('#speedSheet').addEventListener('click', function (e) { if (e.target === $('#speedSheet')) $('#speedSheet').hidden = true; });
+    paintSpeedLabel();
+    $('#btnExport').onclick = exportPage;
     $('#btnModes').onclick = openModeSheet;
     $('#btnCloseModeSheet').onclick = function () { $('#modeSheet').hidden = true; };
     $('#modeSheet').addEventListener('click', function (e) { if (e.target === $('#modeSheet')) $('#modeSheet').hidden = true; });
@@ -1650,6 +1695,105 @@
       }
     });
     window.addEventListener('hashchange', route);
+  }
+
+
+  /* ---------------- save the current page as an image ---------------- */
+  function currentPageEl() {
+    var pages = $$('#mushafStage .page:not(.gone)');
+    if (!pages.length) return null;
+    var k = R.ayahs[R.qi];
+    if (k) {
+      for (var i = 0; i < pages.length; i++) {
+        if ($('.w[data-a="' + k + '"]', pages[i])) return pages[i];
+      }
+    }
+    return pages[0];
+  }
+
+  var CSS_CACHE = null;
+  function getCssText() {
+    if (CSS_CACHE) return Promise.resolve(CSS_CACHE);
+    return fetch('assets/app.css').then(function (r) { return r.text(); }).then(function (t) {
+      CSS_CACHE = t;
+      return t;
+    }).catch(function () { return ''; });
+  }
+
+  function pageToSvgUrl(pageEl, cssText, w, h) {
+    var clone = pageEl.cloneNode(true);
+    clone.style.position = 'absolute';
+    clone.style.inset = '0';
+    clone.style.width = w + 'px';
+    clone.style.height = h + 'px';
+    clone.style.margin = '0';
+    var inner = new XMLSerializer().serializeToString(clone);
+    var svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' +
+        '<foreignObject width="100%" height="100%">' +
+          '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + w + 'px;height:' + h + 'px;position:relative;direction:rtl;background:#FFFDF6">' +
+            '<style>' + cssText + '</style>' +
+            inner +
+          '</div>' +
+        '</foreignObject>' +
+      '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  function drawPageToCanvas(pageEl) {
+    var r = pageEl.getBoundingClientRect();
+    var w = Math.round(r.width), h = Math.round(r.height), scale = 2;
+    var cv = document.createElement('canvas');
+    cv.width = w * scale;
+    cv.height = h * scale;
+    var ctx = cv.getContext('2d');
+    return getCssText().then(function (css) {
+      return new Promise(function (resolve, reject) {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            ctx.fillStyle = '#FFFDF6';
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.drawImage(img, 0, 0, cv.width, cv.height);
+            resolve(cv);
+          } catch (e) { reject(e); }
+        };
+        img.onerror = function () { reject(new Error('svg load')); };
+        img.src = pageToSvgUrl(pageEl, css, w, h);
+      });
+    });
+  }
+
+  function downloadBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    toast('الصفحة اتحفظت في التنزيلات');
+  }
+
+  function exportPage() {
+    var pageEl = currentPageEl();
+    var pg = R.pages[R.idx];
+    if (!pageEl || !pg) { toast('مفيش صفحة مفتوحة'); return; }
+    var name = 'ward-juz' + pad(R.juz, 2) + '-page' + pg.p + '.png';
+    var finish = function (blob) {
+      if (!blob) { toast('تعذّر تجهيز الصورة'); return; }
+      var file = null;
+      try { file = new File([blob], name, { type: 'image/png' }); } catch (e) {}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: 'صفحة ' + arNum(pg.p) }).catch(function () { downloadBlob(blob, name); });
+        return;
+      }
+      downloadBlob(blob, name);
+    };
+    drawPageToCanvas(pageEl).then(function (cv) {
+      if (cv.toBlob) cv.toBlob(finish, 'image/png');
+      else finish(null);
+    }).catch(function () { toast('تعذّر تجهيز الصورة'); });
   }
 
   /* ---------------- entry pages (/ward, /adhkar) ---------------- */
