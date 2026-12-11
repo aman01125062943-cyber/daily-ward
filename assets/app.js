@@ -633,11 +633,19 @@
   }
 
   function donutCard(segs, total, label, sub) {
+    segs = segs.filter(function (s) { return s.value > 0; });
+    if (!total || !segs.length) {
+      return '<div class="donut-card"><div class="empty-state">' +
+        '<div class="empty-ring"><span></span></div>' +
+        '<p class="empty-title">لسه مفيش تسجيل في الفترة دي</p>' +
+        '<p class="empty-sub">أول ما تبدأ وردك أو أذكارك، أرقامك هتظهر هنا.</p>' +
+        '</div></div>';
+    }
     var C = 2 * Math.PI * 74, acc = 0;
     var sum = segs.reduce(function (a, s) { return a + s.value; }, 0) || 1;
     var circles = segs.map(function (s) {
       var len = (s.value / sum) * C;
-      var c = '<circle cx="110" cy="110" r="74" fill="none" stroke="' + s.color + '" stroke-width="26" stroke-dasharray="' + (len - 2.5) + ' ' + (C - len + 2.5) + '" stroke-dashoffset="' + (-acc) + '" stroke-linecap="butt"/>';
+      var c = '<circle cx="110" cy="110" r="74" fill="none" stroke="' + s.color + '" stroke-width="26" stroke-dasharray="' + Math.max(len - 2.5, 0.5) + ' ' + (C - Math.max(len - 2.5, 0.5)) + '" stroke-dashoffset="' + (-acc) + '" stroke-linecap="butt"/>';
       acc += len;
       return c;
     }).join('');
@@ -648,7 +656,8 @@
   }
 
   function listRows(segs, total) {
-    if (!segs.length) return '<div class="card" style="margin-top:14px"><p class="empty">مفيش تسجيل في الفترة دي.</p></div>';
+    segs = (segs || []).filter(function (s) { return s.value > 0; });
+    if (!segs.length) return '';
     var sum = segs.reduce(function (a, s) { return a + s.value; }, 0) || 1;
     var rows = segs.map(function (s) {
       return '<div class="srow"><span class="sdot" style="background:' + s.color + '"></span>' +
