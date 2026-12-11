@@ -19,6 +19,7 @@ var PRECACHE = [
   'assets/prayer.js',
   'data/index.json',
   'data/adhkar.json',
+  'data/quarters.json',
   'fonts/Amiri-400.woff2',
   'fonts/Amiri-700.woff2',
   'fonts/AmiriQuran-400.woff2',
