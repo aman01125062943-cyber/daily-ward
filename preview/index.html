@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/AmiriQuran-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IBMPlexSansArabic-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/app.css?v=12">
+<link rel="stylesheet" href="assets/app.css?v=13">
 </head>
 <body>
 
@@ -91,6 +91,33 @@
     </header>
     <div id="adhkarList" class="adhkar"></div>
     <p class="foot-note">اضغط على الذكر يعدّ معاك، والعدد محفوظ على جهازك.</p>
+  </section>
+
+  <!-- ============ DHIKR ============ -->
+  <section id="view-dhikr" class="view" hidden>
+    <header class="topbar">
+      <div class="brand"><div><h1 id="dhikrTitle">—</h1><p class="sub" id="dhikrSub">المسبحة</p></div></div>
+      <button class="icon-btn" data-nav="#/adhkar" aria-label="رجوع">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </header>
+    <div class="dhikr-stage">
+      <p class="dhikr-text" id="dhikrText">—</p>
+      <button class="tasbih" id="tasbihBtn" aria-label="سبّح">
+        <svg class="beads" id="beads" viewBox="0 0 200 200" aria-hidden="true"></svg>
+        <span class="tasbih-mid">
+          <span class="tasbih-num" id="dhikrNum">٠</span>
+          <span class="tasbih-goal" id="dhikrGoal">من ١٠٠</span>
+        </span>
+      </button>
+      <div class="dhikr-bar"><div id="dhikrBar"></div></div>
+      <p class="dhikr-done" id="dhikrDone" hidden>تم الذكر ✓</p>
+      <div class="dhikr-foot">
+        <button class="btn ghost sm" id="btnDhikrSound">الصوت: شغال</button>
+        <button class="btn ghost sm" id="btnDhikrReset">صفّر</button>
+      </div>
+      <p class="foot-note">دوس على المسبحة، والعدد محفوظ على جهازك.</p>
+    </div>
   </section>
 
   <!-- ============ STATS ============ -->
@@ -236,7 +263,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="assets/prayer.js?v=12"></script>
-<script src="assets/app.js?v=12"></script>
+<script src="assets/prayer.js?v=13"></script>
+<script src="assets/app.js?v=13"></script>
 </body>
 </html>
