@@ -295,9 +295,11 @@
         slots[l.ln] = '<div class="line' + (nWords <= 4 ? ' short' : '') + '">' + inner + '</div>';
       }
     });
+    var last = 1;
+    for (var ln = 1; ln <= 15; ln++) { if (slots[ln]) last = ln; }
     var html = '';
-    for (var ln = 1; ln <= 15; ln++) {
-      html += slots[ln] || '<div class="line empty">&nbsp;</div>';
+    for (var l2 = 1; l2 <= last; l2++) {
+      html += slots[l2] || '<div class="line empty">&nbsp;</div>';
     }
     return html;
   }
@@ -326,20 +328,24 @@
 
   function fitPage(page) {
     var wrap = page.parentNode.parentNode;
-    var w = wrap.clientWidth - 24 - 20;
-    if (w <= 0) return;
+    var w = wrap.clientWidth - 40;
+    var h = wrap.clientHeight - 34;
+    if (w <= 0 || h <= 0) return;
     var lines = $('.lines', page);
-    var fs = Math.max(12, Math.min(w / 19.5, 26));
-    lines.style.fontSize = fs + 'px';
+    var used = $$('.line', page).filter(function (l) { return !l.classList.contains('empty'); });
+    var n = Math.max(used.length, 1);
+    var slotH = h / n;
+    var fs = Math.min(w / 9, slotH / 1.4);
+    fs = Math.max(11, Math.min(fs, 34));
     var guard = 0;
-    while (guard++ < 14) {
+    while (guard++ < 24) {
+      lines.style.fontSize = fs + 'px';
       var over = 0;
-      $$('.line', page).forEach(function (l) {
+      used.forEach(function (l) {
         if (l.scrollWidth > l.clientWidth + 1) over = Math.max(over, l.scrollWidth / Math.max(l.clientWidth, 1));
       });
-      if (over <= 1.01) break;
-      fs = Math.max(9.5, fs / (over * 1.015));
-      lines.style.fontSize = fs + 'px';
+      if (over <= 1.005) break;
+      fs = Math.max(9.5, fs / (over * 1.008));
     }
   }
 
