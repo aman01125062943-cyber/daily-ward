@@ -398,9 +398,25 @@
     $('#icoPause').hidden = true;
   }
 
+  var startedOnce = false, wasPaused = false;
   function toggleAudio() {
     if (!R.ayahs.length) return;
-    if (R.playing) { pauseAudio(); return; }
+    if (R.playing) { pauseAudio(); wasPaused = true; return; }
+    if (!startedOnce || !wasPaused) {
+      var pg = R.pages[R.idx];
+      if (pg) {
+        for (var i = 0; i < pg.lines.length; i++) {
+          var l = pg.lines[i];
+          if (l.kind !== 'text') continue;
+          for (var j = 0; j < l.tokens.length; j++) {
+            var k = l.tokens[j].v;
+            if (R.ayahs.indexOf(k) >= 0) { R.qi = R.ayahs.indexOf(k); i = 1e9; break; }
+          }
+        }
+      }
+      startedOnce = true;
+    }
+    wasPaused = false;
     playCurrent();
   }
 
