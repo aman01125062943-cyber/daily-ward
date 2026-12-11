@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/AmiriQuran-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IBMPlexSansArabic-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/app.css?v=17">
+<link rel="stylesheet" href="assets/app.css?v=18">
 </head>
 <body>
 
@@ -67,7 +67,7 @@
     <div class="card install" id="installCard" hidden>
       <div class="teaser-text">
         <h4>ثبّت التطبيق</h4>
-        <p id="installSub">خليه على شاشتك يفتح بضغطة، ويشتغل من غير نت.</p>
+        <p id="installSub">خليه على شاشتك يفتح بضغطة. النص والصفحات شغالين من غير نت، والصوت محتاج نت أول مرة بس.</p>
       </div>
       <button class="btn ghost" id="btnInstall">تثبيت</button>
     </div>
@@ -247,7 +247,7 @@
       </div>
     </div>
     <label class="field switch">
-      <span>افتح كل الأنصبة الآن<small>للتجربة أو لو مش عايز تلتزم بالمواعيت</small></span>
+      <span>افتح كل الأنصبة الآن<small>للتجربة أو لو مش عايز تلتزم بالمواعيد</small></span>
       <input type="checkbox" id="chkOverride">
     </label>
     <div class="field backup-field">
@@ -259,13 +259,16 @@
       </div>
     </div>
     <div class="times-preview" id="timesPreview"></div>
+    <div class="doc-links">
+      <a href="privacy.html">سياسة الخصوصية</a><span>·</span><a href="terms.html">شروط الاستخدام</a>
+    </div>
     <button class="btn primary wide" id="btnCloseSheet">تم</button>
   </div>
 </div>
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="assets/prayer.js?v=17"></script>
-<script src="assets/app.js?v=17"></script>
+<script src="assets/prayer.js?v=18"></script>
+<script src="assets/app.js?v=18"></script>
 </body>
 </html>
