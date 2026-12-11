@@ -417,33 +417,13 @@
       return Math.min(byW, slotH / 1.24);
     });
     var minT = Math.min.apply(null, target);
-    var r = Math.max(0.6, Math.min(0.9, 0.86 / scale));
-    var base = Math.min(minT / r, 70);
+    var base = Math.min(minT * scale, 70);
     base = Math.max(9, base);
-    var apply = function () {
-      lines.style.fontSize = base.toFixed(2) + 'px';
-      used.forEach(function (l, i) {
-        var t = target[i];
-        if (t < base - 0.05) {
-          l.style.fontSize = Math.max(r * base, t).toFixed(2) + 'px';
-        } else {
-          l.style.fontSize = '';
-        }
-      });
-    };
-    apply();
-    for (var pass = 0; pass < 3; pass++) {
-      var worst = 0;
-      used.forEach(function (l) {
-        var sum = 0;
-        for (var i = 0; i < l.children.length; i++) sum += l.children[i].getBoundingClientRect().width;
-        var availW = l.clientWidth || (stageW - 24);
-        if (sum > availW * 1.002) worst = Math.max(worst, sum / availW);
-      });
-      if (worst <= 1.002) break;
-      base = Math.max(9, base / worst);
-      apply();
-    }
+    lines.style.fontSize = base.toFixed(2) + 'px';
+    used.forEach(function (l, i) {
+      var f = Math.min(base, target[i]);
+      l.style.fontSize = f.toFixed(2) + 'px';
+    });
   }
 
   function markRead(pg) {
