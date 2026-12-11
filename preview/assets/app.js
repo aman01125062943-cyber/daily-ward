@@ -385,42 +385,41 @@
 
   function fitPage(page) {
     var wrap = page.parentNode.parentNode;
-    var w = wrap.clientWidth - 22;
-    var h = wrap.clientHeight - 24;
-    if (w <= 0 || h <= 0) return;
+    var stageW = wrap.clientWidth;
+    var stageH = wrap.clientHeight;
+    if (stageW <= 0 || stageH <= 0) return;
     var lines = $('.lines', page);
     var used = $$('.line', page).filter(function (l) { return !l.classList.contains('empty'); });
     var n = Math.max(used.length, 1);
-    var slotH = h / n;
+    var slotH = (stageH - 24) / n;
     var scale = settings.fontScale || 1;
-    var fs = Math.min(w / 5.6, slotH / 1.24) * scale;
-    fs = Math.max(10, Math.min(fs, 64));
-    function lineWidth(l) {
-      var sum = 0, kids = l.children;
-      for (var i = 0; i < kids.length; i++) sum += kids[i].getBoundingClientRect().width;
-      return sum;
-    }
-    function overFactor(l) {
-      var avail = l.clientWidth;
-      if (avail <= 0) return 1;
-      return lineWidth(l) / avail;
-    }
-    var guard = 0;
-    while (guard++ < 14) {
-      lines.style.fontSize = fs.toFixed(2) + 'px';
-      used.forEach(function (l) { l.style.fontSize = ''; });
-      used.forEach(function (l) {
-        var over = overFactor(l);
-        if (over > 1.004) {
-          l.style.fontSize = Math.max(fs * 0.86, fs / over).toFixed(2) + 'px';
-        }
-      });
-      var stillOver = 0;
-      used.forEach(function (l) { stillOver = Math.max(stillOver, overFactor(l)); });
-      if (stillOver <= 1.004) break;
-      fs = fs * 0.96;
-      used.forEach(function (l) { l.style.fontSize = ''; });
-    }
+    var REF = 100;
+    lines.style.fontSize = REF + 'px';
+    used.forEach(function (l) { l.style.fontSize = ''; });
+    var fits = [];
+    used.forEach(function (l) {
+      var sum = 0;
+      for (var i = 0; i < l.children.length; i++) sum += l.children[i].getBoundingClientRect().width;
+      var availW = l.clientWidth || (stageW - 24);
+      var need = sum > 0 ? REF * availW / sum : REF;
+      fits.push(Math.min(need, slotH / 1.24));
+    });
+    var sorted = fits.slice().sort(function (a, b) { return a - b; });
+    var median = sorted[Math.floor(sorted.length / 2)];
+    var base = Math.min(sorted[sorted.length - 1], median * 1.12) * scale;
+    base = Math.max(9, Math.min(base, 70));
+    lines.style.fontSize = base.toFixed(2) + 'px';
+    used.forEach(function (l) {
+      var sum = 0;
+      for (var k = 0; k < l.children.length; k++) sum += l.children[k].getBoundingClientRect().width;
+      var availW = l.clientWidth || (stageW - 24);
+      if (sum > availW * 1.002) {
+        var need = base * availW / sum;
+        l.style.fontSize = Math.max(base * 0.78, need).toFixed(2) + 'px';
+      } else {
+        l.style.fontSize = '';
+      }
+    });
   }
 
   function markRead(pg) {
