@@ -352,3 +352,10 @@ html[data-theme="dark"] .dhikr-bar{background:rgba(255,255,255,.12)}
 /* CSS lock mode (no Fullscreen API, no browser banner) */
 html.lockmode,body.lockmode{overflow:hidden;height:100%;overscroll-behavior:none}
 body.lockmode{position:fixed;inset:0;width:100%}
+
+/* font size stepper */
+#reader .icon-btn.fs-btn{width:40px;height:44px;font-family:'Amiri',serif;font-weight:700}
+#reader .icon-btn.fs-btn span{font-size:15px;line-height:1}
+/* quarter mark */
+.qmark{color:#B08A3E;font-size:.92em;margin:0 .1em;font-family:'Amiri',serif;line-height:1}
+.page-head .pg-q{font-size:10px;color:#8A6A2A;background:rgba(195,154,78,.16);border-radius:99px;padding:1px 7px}
