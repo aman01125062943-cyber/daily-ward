@@ -38,6 +38,8 @@
     var t = settings.theme || 'auto';
     var dark = t === 'dark' || (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var im = document.getElementById('icoMoon'), is2 = document.getElementById('icoSun');
+    if (im && is2) { im.hidden = dark; is2.hidden = !dark; }
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', dark ? '#0B1512' : '#0D3B2E');
     $$('#themeSeg button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-theme-set') === t); });
@@ -751,6 +753,80 @@
     window.scrollTo(0, 0);
   }
 
+  /* ---------------- backup: export / import ---------------- */
+  function mergeLog(a, b) {
+    var out = {};
+    [a, b].forEach(function (src) {
+      if (!src || typeof src !== 'object') return;
+      Object.keys(src).forEach(function (k) {
+        var d = src[k] || {};
+        var t = out[k] || (out[k] = { adhkar: {}, ayahs: 0, done: [] });
+        var ad = d.adhkar || {};
+        Object.keys(ad).forEach(function (id) {
+          var v = +ad[id] || 0;
+          t.adhkar[id] = Math.max(t.adhkar[id] || 0, v);
+        });
+        if (typeof d.ayahs === 'number') t.ayahs = Math.max(t.ayahs, d.ayahs);
+        (Array.isArray(d.done) ? d.done : []).forEach(function (p) {
+          if (t.done.indexOf(p) < 0) t.done.push(p);
+        });
+      });
+    });
+    return out;
+  }
+
+  function wireBackup() {
+    var be = $('#btnExport');
+    if (be) be.onclick = function () {
+      var payload = { app: 'daily-ward', version: 1, exportedAt: new Date().toISOString(), settings: settings, log: log };
+      var txt = JSON.stringify(payload, null, 2);
+      var name = 'ward-backup-' + dayKeyOf(new Date()) + '.json';
+      try {
+        var blob = new Blob([txt], { type: 'application/json' });
+        var file = new File([blob], name, { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: 'نسخة الورد' }).catch(function () {});
+          return;
+        }
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+        toast('اتحفظت نسخة على جهازك');
+      } catch (err) { toast('مش قادر أصدّر النسخة'); }
+    };
+    var bi = $('#btnImport'), fi = $('#fileImport');
+    if (bi && fi) {
+      bi.onclick = function () { fi.click(); };
+      fi.onchange = function () {
+        var f = fi.files && fi.files[0];
+        if (!f) return;
+        var rd = new FileReader();
+        rd.onload = function () {
+          try {
+            var data = JSON.parse(String(rd.result));
+            if (!data || data.app !== 'daily-ward' || !data.log) { toast('الملف مش نسخة من الورد'); return; }
+            log = mergeLog(log, data.log);
+            saveLog();
+            if (data.settings && typeof data.settings === 'object') {
+              settings = Object.assign(settings, data.settings);
+              saveSettings(); applyTheme();
+              if ($('#selCity')) $('#selCity').value = settings.city;
+              if ($('#selMethod')) $('#selMethod').value = settings.method;
+              if ($('#chkOverride')) $('#chkOverride').checked = !!settings.override;
+            }
+            toast('اتضافت نسختك');
+            renderHome();
+            if (!$('#view-stats').hidden) renderStats();
+          } catch (e) { toast('الملف فيه مشكلة'); }
+        };
+        rd.readAsText(f);
+        fi.value = '';
+      };
+    }
+  }
+
   /* ---------------- wire up ---------------- */
   function bind() {
     buildNav();
@@ -797,6 +873,7 @@
     };
     $('#btnSettings').onclick = openSheet;
     $('#btnCloseSheet').onclick = function () { $('#sheet').hidden = true; };
+    wireBackup();
     $('#sheet').addEventListener('click', function (e) { if (e.target === $('#sheet')) $('#sheet').hidden = true; });
     $('#selCity').onchange = function () { settings.city = this.value; saveSettings(); renderTimesPreview(); renderHome(); };
     $('#selMethod').onchange = function () { settings.method = this.value; saveSettings(); renderTimesPreview(); renderHome(); };
