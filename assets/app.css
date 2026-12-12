@@ -480,3 +480,29 @@ html[data-theme="dark"] .speed-grid button.on{border-color:rgba(210,167,92,.75);
   .juz-grid{gap:6px}
   .juz-cell{padding:8px 3px}
 }
+
+/* ---- immersive reading: hide the bars, page fills the screen ---- */
+.reader.immersive .reader-top,
+.reader.immersive .reader-progress,
+.reader.immersive .reader-bottom{display:none}
+.reader.immersive .mushaf-wrap{padding:0}
+.reader.immersive .mushaf-stage{inset:0}
+.reader.immersive .page{border-radius:0;border:0;box-shadow:none;padding:calc(3px + env(safe-area-inset-top,0px)) 10px calc(3px + env(safe-area-inset-bottom,0px))}
+.reader.immersive .done-bar{bottom:calc(86px + var(--sab))}
+.rbtn.on{background:rgba(195,154,78,.30);border-color:rgba(195,154,78,.55);color:#FBF3DF}
+
+.reader-float{position:absolute;left:50%;bottom:calc(18px + var(--sab));transform:translateX(-50%) translateY(12px);
+  display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:99px;
+  background:rgba(8,28,23,.88);border:1px solid rgba(255,255,255,.16);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  box-shadow:0 14px 34px rgba(0,0,0,.5);opacity:0;pointer-events:none;
+  transition:opacity .22s ease,transform .22s ease;z-index:5}
+.reader-float.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+.fbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;
+  color:#F6F1E4;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.14)}
+.fbtn svg{width:20px;height:20px}
+.fbtn.play{width:54px;height:54px;background:var(--gold-2);color:#2A2210;border-color:transparent}
+.fbtn.play svg{width:23px;height:23px}
+.fbtn.exit{width:38px;height:38px;background:rgba(255,255,255,.06)}
+.fbtn.exit svg{width:16px;height:16px}
+.fbtn:active{transform:scale(.94)}

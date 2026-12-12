@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/AmiriQuran-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IBMPlexSansArabic-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/app.css?v=55">
+<link rel="stylesheet" href="assets/app.css?v=59">
 </head>
 <body data-entry="ward">
 
@@ -185,6 +185,9 @@
     <button class="rbtn" id="btnLock" aria-label="وضع القفل">
       <svg viewBox="0 0 24 24" fill="none"><rect x="5.5" y="10.5" width="13" height="9" rx="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
     </button>
+    <button class="rbtn" id="btnFull" aria-label="ملء الشاشة" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M9.5 4.5h-5v5M14.5 4.5h5v5M19.5 14.5v5h-5M4.5 14.5v5h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
   </div>
   <div class="reader-progress"><div id="readerBar"></div></div>
   <div class="mushaf-wrap" id="mushafWrap">
@@ -208,6 +211,21 @@
     </div>
     <button class="icon-btn light" id="btnNextPage" aria-label="الصفحة التالية">
       <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+  <div id="readerFloat" class="reader-float" aria-hidden="true">
+    <button class="fbtn" id="floatPrev" aria-label="الصفحة السابقة">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="fbtn play" id="floatPlay" aria-label="تشغيل">
+      <svg id="floatIcoPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
+      <svg id="floatIcoPause" viewBox="0 0 24 24" fill="currentColor" hidden><path d="M7.5 5h3.2v14H7.5zM13.3 5h3.2v14h-3.2z"/></svg>
+    </button>
+    <button class="fbtn" id="floatNext" aria-label="الصفحة التالية">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="fbtn exit" id="floatExit" aria-label="إظهار القوائم">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M9.5 4.5h-5v5M14.5 4.5h5v5M19.5 14.5v5h-5M4.5 14.5v5h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
   </div>
   <div class="done-bar" id="doneBar" hidden>
@@ -341,7 +359,7 @@
 
 <script src="assets/config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="assets/prayer.js?v=55"></script>
-<script src="assets/app.js?v=55"></script>
+<script src="assets/prayer.js?v=59"></script>
+<script src="assets/app.js?v=59"></script>
 </body>
 </html>
