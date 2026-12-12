@@ -4,6 +4,8 @@
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  /* SVG elements have no .hidden property, so toggle the attribute instead */
+  function setH(el, on) { if (!el) return; if (on) el.setAttribute('hidden', ''); else el.removeAttribute('hidden'); }
 
   /* ---------------- storage ---------------- */
   var K_SET = 'ward.settings.v1', K_LOG = 'ward.log.v1';
@@ -39,7 +41,7 @@
     var dark = t === 'dark' || (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     var im = document.getElementById('icoMoon'), is2 = document.getElementById('icoSun');
-    if (im && is2) { im.hidden = dark; is2.hidden = !dark; }
+    if (im && is2) { setH(im, dark); setH(is2, !dark); }
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', dark ? '#0B1512' : '#0D3B2E');
     $$('#themeSeg button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-theme-set') === t); });
@@ -305,8 +307,8 @@
   function floatSync() {
     var on = !!(R.playing || WM.running);
     if ($('#floatIcoPlay') && $('#floatIcoPause')) {
-      $('#floatIcoPlay').hidden = on;
-      $('#floatIcoPause').hidden = !on;
+      setH($('#floatIcoPlay'), on);
+      setH($('#floatIcoPause'), !on);
     }
     if ($('#floatPlay')) $('#floatPlay').setAttribute('aria-label', on ? 'إيقاف' : 'تشغيل');
   }
@@ -615,16 +617,16 @@
     var pr = audio.play();
     if (pr && pr.catch) pr.catch(function () {});
     R.playing = true;
-    $('#icoPlay').hidden = true;
-    $('#icoPause').hidden = false;
+    setH($('#icoPlay'), true);
+    setH($('#icoPause'), false);
     highlightCurrent();
   }
 
   function pauseAudio() {
     R.playing = false;
     try { audio.pause(); } catch (e) {}
-    $('#icoPlay').hidden = false;
-    $('#icoPause').hidden = true;
+    setH($('#icoPlay'), false);
+    setH($('#icoPause'), true);
   }
 
   var startedOnce = false, wasPaused = false;
@@ -888,7 +890,7 @@
     WM.running = false;
     floatSync();
     if (WM.timer) { clearTimeout(WM.timer); WM.timer = null; }
-    if ($('#icoPlay') && $('#icoPause')) { $('#icoPlay').hidden = false; $('#icoPause').hidden = true; }
+    if ($('#icoPlay') && $('#icoPause')) { setH($('#icoPlay'), false); setH($('#icoPause'), true); }
   }
 
   function silentStep() {
