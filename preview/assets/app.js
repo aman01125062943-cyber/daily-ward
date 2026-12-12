@@ -10,7 +10,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'auto', sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'auto', sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, immersive: false }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -300,10 +300,78 @@
   /* ---------------- reader ---------------- */
   var R = { juz: null, portion: null, pages: [], idx: 0, ayahs: [], qi: 0, locked: false, maxIdx: 0 };
 
+  /* ---------------- immersive reading (hide the bars) ---------------- */
+  var floatTimer = null;
+  function floatSync() {
+    var on = !!(R.playing || WM.running);
+    if ($('#floatIcoPlay') && $('#floatIcoPause')) {
+      $('#floatIcoPlay').hidden = on;
+      $('#floatIcoPause').hidden = !on;
+    }
+    if ($('#floatPlay')) $('#floatPlay').setAttribute('aria-label', on ? 'إيقاف' : 'تشغيل');
+  }
+  function floatHide() {
+    var f = $('#readerFloat');
+    if (floatTimer) { clearTimeout(floatTimer); floatTimer = null; }
+    if (!f) return;
+    f.classList.remove('show');
+    f.setAttribute('aria-hidden', 'true');
+  }
+  function floatShow(ms) {
+    var f = $('#readerFloat');
+    if (!f || R.locked) return;
+    f.classList.add('show');
+    f.setAttribute('aria-hidden', 'false');
+    floatSync();
+    if (floatTimer) clearTimeout(floatTimer);
+    floatTimer = setTimeout(floatHide, ms || 3200);
+  }
+  function floatToggle() {
+    var f = $('#readerFloat');
+    if (!f) return;
+    if (f.classList.contains('show')) floatHide(); else floatShow();
+  }
+
+  function refitReader() {
+    if (readMode() === 'follow') {
+      var wrap = $('#mushafWrap'), ratio = 0;
+      if (wrap && wrap.scrollHeight > wrap.clientHeight) {
+        ratio = wrap.scrollTop / (wrap.scrollHeight - wrap.clientHeight);
+      }
+      renderAllPages();
+      if (wrap) wrap.scrollTop = ratio * Math.max(0, wrap.scrollHeight - wrap.clientHeight);
+      return;
+    }
+    $$('#mushafStage .page:not(.gone)').forEach(function (pg) { fitPage(pg); });
+  }
+
+  function paintImmersiveBtn(on) {
+    var b = $('#btnFull');
+    if (!b) return;
+    b.classList.toggle('on', !!on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.setAttribute('aria-label', on ? 'إظهار القوائم' : 'ملء الشاشة');
+  }
+
+  function applyImmersive(on, quiet) {
+    var rd = $('#reader');
+    if (!rd) return;
+    on = !!on;
+    rd.classList.toggle('immersive', on);
+    settings.immersive = on;
+    saveSettings();
+    paintImmersiveBtn(on);
+    if (!on) floatHide();
+    refitReader();
+    if (on && !quiet) floatShow(3000);
+  }
+
   function openReader(juz, portion, wardDate) {
     R.juz = juz; R.portion = portion; R.idx = 0; R.maxIdx = 0; R.qi = 0;
     R.day = wardDate || new Date(); startedOnce = false; wasPaused = false;
     var rd = $('#reader');
+    rd.classList.toggle('immersive', !!settings.immersive);
+    paintImmersiveBtn(!!settings.immersive);
     rd.hidden = false;
     $('#readerTitle').textContent = 'الجزء ' + arNum(juz) + ' · ' + PRAYERS[portion].name;
     document.body.style.overflow = 'hidden';
@@ -320,6 +388,7 @@
       if (readMode() === 'follow') setFollowLayout(true);
       else renderPage(0, 'next');
       updateReaderChrome();
+      if (settings.immersive) floatShow(3000);
       if (juz < 30) loadJuz(juz + 1).catch(function () {});
     }).catch(function (err) {
       toast('تعذّر تحميل صفحات الجزء، جرّب تاني');
@@ -331,6 +400,7 @@
     exitLock();
     pauseAudio();
     silentStop();
+    floatHide();
     $('#reader').hidden = true;
     document.body.style.overflow = '';
     renderHome();
@@ -816,6 +886,7 @@
 
   function silentStop() {
     WM.running = false;
+    floatSync();
     if (WM.timer) { clearTimeout(WM.timer); WM.timer = null; }
     if ($('#icoPlay') && $('#icoPause')) { $('#icoPlay').hidden = false; $('#icoPause').hidden = true; }
   }
@@ -847,9 +918,12 @@
     WM.running = true;
     $('#icoPlay').hidden = true;
     $('#icoPause').hidden = false;
+    floatSync();
     silentStep();
   }
 
+  audio.addEventListener('play', floatSync);
+  audio.addEventListener('pause', floatSync);
   audio.addEventListener('timeupdate', function () {
     if (!audio.duration) return;
     if (readMode() === 'recite' || readMode() === 'follow') karaoke();
@@ -1612,6 +1686,14 @@
     $('#chkOverride').onchange = function () { settings.override = this.checked; saveSettings(); renderHome(); };
 
     $('#btnCloseReader').onclick = closeReader;
+    $('#btnFull').onclick = function () {
+      if (R.locked) return;
+      applyImmersive(!$('#reader').classList.contains('immersive'));
+    };
+    $('#floatPlay').onclick = function () { toggleAudio(); floatSync(); floatShow(); };
+    $('#floatPrev').onclick = function () { goPage(-1); floatShow(); };
+    $('#floatNext').onclick = function () { goPage(1); floatShow(); };
+    $('#floatExit').onclick = function () { applyImmersive(false); };
     $('#btnPrevPage').onclick = function () { goPage(-1); };
     $('#btnNextPage').onclick = function () { goPage(1); };
     $('#btnPlay').onclick = toggleAudio;
@@ -1672,15 +1754,30 @@
       if (e.touches.length !== 1) return;
       sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true;
     }, { passive: true });
+    var lastTouchTs = 0;
     wrap.addEventListener('touchend', function (e) {
       if (!tracking) return;
       tracking = false;
+      lastTouchTs = Date.now();
       var dx = e.changedTouches[0].clientX - sx;
       var dy = e.changedTouches[0].clientY - sy;
-      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      var adx = Math.abs(dx), ady = Math.abs(dy);
+      if (adx > 45 && adx > ady * 1.4) {
         if (dx < 0) goPage(1); else goPage(-1);
+        return;
       }
+      var imm = $('#reader').classList.contains('immersive');
+      if (imm && ady > 70 && ady > adx * 1.4 && readMode() !== 'follow') {
+        applyImmersive(false);
+        return;
+      }
+      if (imm && adx < 16 && ady < 16) floatToggle();
     }, { passive: true });
+    wrap.addEventListener('click', function () {
+      if (Date.now() - lastTouchTs < 600) return;
+      if (!$('#reader').classList.contains('immersive')) return;
+      floatToggle();
+    });
     document.addEventListener('keydown', function (e) {
       if ($('#reader').hidden) return;
       if (e.key === 'ArrowLeft') goPage(1);
