@@ -918,8 +918,8 @@
     if (!R.ayahs.length) return;
     if (!WM.words.length || WM.i >= WM.words.length) highlightCurrent();
     WM.running = true;
-    $('#icoPlay').hidden = true;
-    $('#icoPause').hidden = false;
+    setH($('#icoPlay'), true);
+    setH($('#icoPause'), false);
     floatSync();
     silentStep();
   }
