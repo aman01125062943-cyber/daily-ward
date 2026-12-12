@@ -379,7 +379,18 @@
     document.body.style.overflow = 'hidden';
     loadJuz(juz).then(function (data) {
       var p = INDEX.juzs[juz - 1].portions[portion];
-      R.pages = data.pages.filter(function (pg) { return pg.p >= p.p1 && pg.p <= p.p2; });
+      var pages = data.pages || [];
+      /* حد الجزء ممكن يقع في نص صفحة: أول صفحة في النصيب ساعتها بتتاخد من ملف الجزء اللي قبله */
+      if (juz > 1 && pages.length && p.p1 < pages[0].p) {
+        return loadJuz(juz - 1).then(function (prev) {
+          var extra = (prev.pages || []).filter(function (pg) { return pg.p >= p.p1 && pg.p < pages[0].p; });
+          return extra.concat(pages);
+        });
+      }
+      return pages;
+    }).then(function (pages) {
+      var p = INDEX.juzs[juz - 1].portions[portion];
+      R.pages = pages.filter(function (pg) { return pg.p >= p.p1 && pg.p <= p.p2; });
       R.ayahs = [];
       R.pages.forEach(function (pg) {
         pg.lines.forEach(function (l) {
