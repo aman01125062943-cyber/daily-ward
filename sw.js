@@ -1,5 +1,5 @@
 /* الورد اليومي — service worker (offline first) */
-var VERSION = 'ward-v2-1';
+var VERSION = 'ward-v2-2';
 var SHELL = VERSION + '-shell';
 var DATA = VERSION + '-data';
 var MEDIA = 'ward-media-v1';
@@ -55,10 +55,11 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = req.url;
 
-  /* page navigations: network first, fall back to cached shell */
+  /* page navigations: always revalidate with the network (GitHub Pages serves
+     HTML with a 10-minute HTTP cache), fall back to the cached shell offline */
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then(function (res) {
+      fetch(new Request(req.url, { cache: 'reload' })).then(function (res) {
         var copy = res.clone();
         caches.open(SHELL).then(function (c) { c.put(req, copy); });
         return res;
