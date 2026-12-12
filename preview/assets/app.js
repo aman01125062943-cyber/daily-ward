@@ -1923,7 +1923,8 @@
   /* ---------------- boot ---------------- */
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.register('sw.js').then(function (reg) {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      setTimeout(function () { try { reg.update(); } catch (e) {} }, 5000);
       var w = activeWard();
       var j = juzForDate(w.date);
       var urls = ['data/juz/' + pad(j, 2) + '.json'];
