@@ -159,7 +159,16 @@
   }
   function loadAdhkar() {
     if (ADHKAR) return Promise.resolve(ADHKAR);
-    return loadJSON('data/adhkar.json').then(function (d) { ADHKAR = d.items; return ADHKAR; });
+    return loadJSON('data/adhkar.json').then(function (d) {
+      if (d && d.groups && d.groups.length) {
+        var flat = [];
+        d.groups.forEach(function (g) { (g.items || []).forEach(function (it) { flat.push(it); }); });
+        ADHKAR = flat;
+      } else {
+        ADHKAR = (d && d.items) || [];
+      }
+      return ADHKAR;
+    });
   }
   function surahName(n) {
     var s = INDEX && INDEX.surahs[n - 1];
