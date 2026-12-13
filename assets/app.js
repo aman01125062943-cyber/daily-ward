@@ -162,9 +162,13 @@
     return loadJSON('data/adhkar.json').then(function (d) {
       if (d && d.groups && d.groups.length) {
         var flat = [];
-        d.groups.forEach(function (g) { (g.items || []).forEach(function (it) { flat.push(it); }); });
+        ADHKAR_GROUPS = d.groups.map(function (g) {
+          (g.items || []).forEach(function (it) { flat.push(it); });
+          return { id: g.id, name: g.name || '', items: g.items || [] };
+        });
         ADHKAR = flat;
       } else {
+        ADHKAR_GROUPS = null;
         ADHKAR = (d && d.items) || [];
       }
       return ADHKAR;
@@ -1077,6 +1081,24 @@
   })();
 
   /* ---------------- adhkar ---------------- */
+  var ADHKAR_GROUPS = null;
+  var ADHKAR_GROUP_TITLES = {
+    fajr: 'أذكار بعد صلاة الفجر',
+    dhuhr: 'أذكار بعد صلاة الظهر',
+    asr: 'أذكار بعد صلاة العصر',
+    maghrib: 'أذكار بعد صلاة المغرب',
+    isha: 'أذكار بعد صلاة العشاء'
+  };
+  function dhikrButton(it, d) {
+    var n = d.adhkar[it.id] || 0;
+    var el = document.createElement('button');
+    el.className = 'dhikr' + (n >= it.target ? ' full' : '');
+    el.innerHTML =
+      '<span class="d-text">' + it.text + '</span>' +
+      '<span class="d-count">' + arNum(n) + '<small>من ' + arNum(it.target) + '</small></span>';
+    el.onclick = function () { location.hash = '#/dhikr/' + it.id; };
+    return el;
+  }
   function renderAdhkar() {
     loadAdhkar().then(function (items) {
       var key = dayKeyOf(new Date());
@@ -1084,17 +1106,32 @@
       var host = $('#adhkarList');
       host.innerHTML = '';
       var total = 0;
-      items.forEach(function (it) {
-        var n = d.adhkar[it.id] || 0;
-        total += n;
-        var el = document.createElement('button');
-        el.className = 'dhikr' + (n >= it.target ? ' full' : '');
-        el.innerHTML =
-          '<span class="d-text">' + it.text + '</span>' +
-          '<span class="d-count">' + arNum(n) + '<small>من ' + arNum(it.target) + '</small></span>';
-        el.onclick = function () { location.hash = '#/dhikr/' + it.id; };
-        host.appendChild(el);
-      });
+      items.forEach(function (it) { total += (d.adhkar[it.id] || 0); });
+      if (ADHKAR_GROUPS && ADHKAR_GROUPS.length) {
+        var nav = document.createElement('div');
+        nav.className = 'adhkar-nav';
+        ADHKAR_GROUPS.forEach(function (g, i) {
+          var chip = document.createElement('button');
+          chip.className = 'adhkar-chip';
+          chip.textContent = (ADHKAR_GROUP_TITLES[g.id] || g.name || g.id).replace('أذكار بعد صلاة ', '');
+          chip.onclick = function () {
+            var sec = document.getElementById('adhkar-sec-' + g.id);
+            if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          };
+          nav.appendChild(chip);
+        });
+        host.appendChild(nav);
+        ADHKAR_GROUPS.forEach(function (g) {
+          var h = document.createElement('h3');
+          h.className = 'adhkar-sec-title';
+          h.id = 'adhkar-sec-' + g.id;
+          h.textContent = ADHKAR_GROUP_TITLES[g.id] || g.name || g.id;
+          host.appendChild(h);
+          g.items.forEach(function (it) { host.appendChild(dhikrButton(it, d)); });
+        });
+      } else {
+        items.forEach(function (it) { host.appendChild(dhikrButton(it, d)); });
+      }
       $('#adhkarSub').textContent = 'النهاردة: ' + arNum(total) + ' ذكر';
     }).catch(function () { toast('تعذّر تحميل الأذكار، جرّب تاني'); });
   }

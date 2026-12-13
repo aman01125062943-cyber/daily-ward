@@ -507,3 +507,8 @@ html[data-theme="dark"] .speed-grid button.on{border-color:rgba(210,167,92,.75);
 .fbtn.clip svg{width:17px;height:17px}
 #reader .icon-btn.clip{color:var(--gold-2);border-color:rgba(212,168,75,.5);background:rgba(212,168,75,.14)}
 .fbtn:active{transform:scale(.94)}
+
+.adhkar-nav{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;position:sticky;top:0;background:var(--bg,#fff);z-index:3}
+.adhkar-chip{flex:0 0 auto;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;color:inherit}
+.adhkar-chip:active{transform:scale(.97)}
+.adhkar-sec-title{margin:16px 2px 8px;font-size:15px;color:var(--ink,#1c2b22);scroll-margin-top:56px}
