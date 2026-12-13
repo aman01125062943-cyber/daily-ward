@@ -20,6 +20,12 @@
     return 'home';
   }
 
+  /* ?qa=1 = فحص من عندنا، مايتحسبش ولا يتعدّ */
+  function isQA() {
+    try { if (/(?:^|[?&])qa=1(?:&|$)/.test(location.search || '')) return true; } catch (e) {}
+    return false;
+  }
+
   function hit(k) {
     try {
       fetch(ENDPOINT + k, {
@@ -33,5 +39,5 @@
     } catch (e) {}
   }
 
-  hit(key());
+  if (!isQA()) hit(key());
 })();
