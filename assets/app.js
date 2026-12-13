@@ -12,7 +12,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'auto', sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, immersive: false }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'auto', sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, immersive: false, clipHint: false }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -428,6 +428,10 @@
       else renderPage(0, 'next');
       updateReaderChrome();
       if (settings.immersive) floatShow(3000);
+      if (!settings.clipHint) {
+        settings.clipHint = true; saveSettings();
+        setTimeout(function () { toast('دوس على رقم الآية 🎬 تطلع منها كليب'); }, 900);
+      }
       if (juz < 30) loadJuz(juz + 1).catch(function () {});
     }).catch(function (err) {
       toast('تعذّر تحميل صفحات الجزء، جرّب تاني');
@@ -634,6 +638,21 @@
     if (next < 0 || next >= R.pages.length) return;
     R.idx = next;
     renderPage(delta > 0 ? 'next' : 'prev', true);
+  }
+
+  /* ---------------- صانع المقاطع (clip/) ---------------- */
+  /* من الآية اللي هو واقف عليها في الورد: يفتح صانع المقاطع على نفس السورة والآية ونفس القارئ */
+  var CLIP_RECITER = 'Minshawy_Murattal_128kbps'; /* نفس قارئ الورد (ayahUrl فوق) */
+  function openClip(k) {
+    if (!k) k = R.ayahs[R.qi] || null;
+    if (!k) { toast('افتح صفحة من المصحف الأول'); return; }
+    var p = String(k).split(':');
+    if (p.length !== 2) return;
+    pauseAudio();
+    var url = 'clip/?s=' + encodeURIComponent(p[0]) + '&a=' + encodeURIComponent(p[1]) +
+      '&r=' + encodeURIComponent(CLIP_RECITER);
+    var w = window.open(url, '_blank');
+    if (w) { try { w.opener = null; } catch (e) {} }
   }
 
   /* ---------------- audio ---------------- */
@@ -1741,6 +1760,16 @@
     $('#floatPlay').onclick = function () { toggleAudio(); floatSync(); floatShow(); };
     $('#floatPrev').onclick = function () { goPage(-1); floatShow(); };
     $('#floatNext').onclick = function () { goPage(1); floatShow(); };
+    var floatClip = $('#floatClip'), btnClip = $('#btnClip');
+    if (floatClip) floatClip.onclick = function () { openClip(); };
+    if (btnClip) btnClip.onclick = function () { openClip(); };
+    /* رقم الآية في المصحف = اختصار صانع المقاطع */
+    if ($('#mushafStage')) $('#mushafStage').addEventListener('click', function (e) {
+      var el = e.target && e.target.closest ? e.target.closest('.end') : null;
+      if (!el) return;
+      e.stopPropagation();
+      openClip(el.getAttribute('data-a'));
+    });
     $('#floatExit').onclick = function () { applyImmersive(false); };
     $('#btnPrevPage').onclick = function () { goPage(-1); };
     $('#btnNextPage').onclick = function () { goPage(1); };
@@ -1807,6 +1836,7 @@
       if (!tracking) return;
       tracking = false;
       lastTouchTs = Date.now();
+      if (e.target && e.target.closest && e.target.closest('.end')) return; /* رقم الآية: كليب */
       var dx = e.changedTouches[0].clientX - sx;
       var dy = e.changedTouches[0].clientY - sy;
       var adx = Math.abs(dx), ady = Math.abs(dy);

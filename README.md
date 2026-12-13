@@ -8,6 +8,7 @@
 - `index.html` — الرئيسية (ورد النهاردة + الأنصبة).
 - `ward/` — القارئ (صفحات المصحف، التلاوة، أوضاع القراءة).
 - `adhkar/` — الأذكار والعدّاد.
+- `clip/` — صانع مقاطع القرآن: من الآية اللي بتقراها تطلع فيديو ٩:١٦ (١٠٨٠×١٩٢٠) بصوت القارئ الحقيقي.
 - `privacy.html`, `terms.html` — الخصوصية والشروط.
 
 ## الكود
@@ -15,9 +16,25 @@
 - `assets/prayer.js` — مواقيت الصلاة.
 - `assets/config.js` — إعدادات عامة (client id بتاع جوجل، مشروع جوجل). **مفيش أي مفاتيح سرية هنا.**
 - `assets/analytics.js` — عدّاد زيارات مجهول (abacus.jasoncameron.dev، namespace `dailyward`).
+- `clip/` — صانع المقاطع: `player.js` (الرسم على الكانفس والتسجيل)، `clip.js` (التوصيل والبيانات)، `clip.css`، `reciters.json`.
 - `sw.js` — service worker (كاش `ward-v2-N`).
 - `data/` — `index.json` (فهرس الأجزاء والسور)، `juz/01..30.json` (صفحات المصحف)، `adhkar.json`.
-- `fonts/` — خطوط عربية (Amiri، IBM Plex Sans Arabic) محلية.
+- `fonts/` — خطوط عربية (Amiri، IBM Plex Sans Arabic، Tajawal) محلية.
+
+## صانع المقاطع (`clip/`)
+الوصول ليه من القارئ: زرار الكليب في شريط الصفحة (أو شريط ملء الشاشة)، أو بالضغط على رقم الآية في المصحف.
+بيفتح على نفس السورة والآية ونفس القارئ: `clip/?s=2&a=255&to=258&r=Minshawy_Murattal_128kbps`.
+
+- **النص** من ملفات الأجزاء بتاعة التطبيق نفسه (`data/juz/NN.json`) — نفس النص اللي في القارئ بالظبط، من غير أي مصدر خارجي.
+- **الصوت** من everyayah.com بصوت القارئ الحقيقي (٨ قرّاء في `clip/reciters.json`).
+- **الخط** Amiri Quran + Tajawal من `fonts/`، والفيديو ١٠٨٠×١٩٢٠ بحد أقصى ١٠ آيات.
+- **التصدير** بيتم في المتصفح (MediaRecorder): webm بصوت opus، تنزيل على طول.
+
+`data/ayah-juz.json` بيقول كل آية في أي ملف جزء — بيتولّد من ملفات الأجزاء:
+```bash
+node scripts/build-ayah-juz.mjs
+```
+شغّله تاني لو ملفات `data/juz/` اتغيّرت.
 
 ## تشغيله محليًا
 ```bash

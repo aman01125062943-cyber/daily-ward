@@ -1,5 +1,5 @@
 /* الورد اليومي — service worker (offline first) */
-var VERSION = 'ward-v2-4';
+var VERSION = 'ward-v2-5';
 var SHELL = VERSION + '-shell';
 var DATA = VERSION + '-data';
 var MEDIA = 'ward-media-v1';
@@ -23,7 +23,15 @@ var PRECACHE = [
   'fonts/IBMPlexSansArabic-400.woff2',
   'fonts/IBMPlexSansArabic-500.woff2',
   'fonts/IBMPlexSansArabic-600.woff2',
-  'fonts/IBMPlexSansArabic-700.woff2'
+  'fonts/IBMPlexSansArabic-700.woff2',
+  'fonts/Tajawal-Regular.ttf',
+  'fonts/Tajawal-Bold.ttf',
+  'data/ayah-juz.json',
+  'clip/index.html',
+  'clip/clip.css',
+  'clip/clip.js',
+  'clip/player.js',
+  'clip/reciters.json'
 ];
 
 self.addEventListener('install', function (e) {
@@ -65,7 +73,10 @@ self.addEventListener('fetch', function (e) {
         return res;
       }).catch(function () {
         return caches.match(req).then(function (hit) {
-          return hit || caches.match('index.html');
+          if (hit) return hit;
+          /* صانع المقاطع بيفتح بـ ?s=&a= — ارجع للنسخة المتخزنة منه */
+          if (/\/clip\/(index\.html)?$/.test(new URL(req.url).pathname)) return caches.match('clip/index.html');
+          return caches.match('index.html');
         });
       })
     );

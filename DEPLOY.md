@@ -5,6 +5,9 @@ git checkout main
 git pull
 # ١) غيّر أرقام الإصدار: index.html (app.css/app.js/prayer.js ?v=) و sw.js (ward-v2-N)
 node --check assets/app.js      # لازم يعدي من غير أخطاء
+node --check clip/clip.js && node --check clip/player.js
+npm test                        # لازم يعدي كله
+node scripts/build-ayah-juz.mjs # لو ملفات data/juz/ اتغيّرت
 git add -A
 git commit -m "وصف التغيير"
 git push origin main

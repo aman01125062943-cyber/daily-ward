@@ -1,0 +1,12 @@
+{
+  "reciters": [
+    { "name": "مشاري راشد العفاسي", "folder": "Alafasy_128kbps" },
+    { "name": "عبد الباسط عبد الصمد (مرتل)", "folder": "Abdul_Basit_Murattal_64kbps" },
+    { "name": "عبد الباسط عبد الصمد (مجود)", "folder": "Abdul_Basit_Mujawwad_128kbps" },
+    { "name": "محمود خليل الحصري", "folder": "Husary_128kbps" },
+    { "name": "محمد صديق المنشاوي (مرتل)", "folder": "Minshawy_Murattal_128kbps" },
+    { "name": "ماهر المعيقلي", "folder": "MaherAlMuaiqly128kbps" },
+    { "name": "سعود الشريم", "folder": "Saood_ash-Shuraym_128kbps" },
+    { "name": "سعد الغامدي", "folder": "Ghamadi_40kbps" }
+  ]
+}
