@@ -157,20 +157,23 @@
   }
 
   /* ---------- تتبع الشاشة والمدة ---------- */
-  var pending = null;
+  var current = null;
+  /* الشاشة بتتسجل لحظة فتحها في صف لوحده، والمدة بتتبعت في صف تاني عند الخروج.
+     كده لو آخر إرسال ضاع (قفل التاب)، الشاشة نفسها مش بتضيع — أسوأ حالة إن مدة آخر شاشة تبقى ناقصة. */
   function flushPending(urgent) {
-    if (!pending) return;
-    var ms = Date.now() - pending.t;
-    var s = pending.screen;
-    pending = null;
+    if (!current) return;
+    var ms = Date.now() - current.t;
+    var s = current.screen;
+    current = null;
     if (ms < 0) ms = 0;
-    send({ kind: 'screen', screen: s, dwell_ms: ms }, !!urgent);
+    send({ kind: 'screen_end', screen: s, dwell_ms: ms }, !!urgent);
   }
   function enter(force) {
     var s = screenName();
-    if (pending && pending.screen === s && !force) return;
+    if (current && current.screen === s) return;
     flushPending(false);
-    pending = { screen: s, t: Date.now() };
+    current = { screen: s, t: Date.now() };
+    send({ kind: 'screen', screen: s });
   }
 
   /* ---------- بدء ---------- */
@@ -225,7 +228,8 @@
       try {
         if (!name) return;
         flushPending(false);
-        pending = { screen: String(name).slice(0, 64), t: Date.now() };
+        current = { screen: String(name).slice(0, 64), t: Date.now() };
+        send({ kind: 'screen', screen: current.screen });
       } catch (e) {}
     },
     content: function (type, id) {
@@ -233,7 +237,8 @@
         if (!type) return;
         var label = String(type) + (id ? ':' + String(id).slice(0, 40) : '');
         flushPending(false);
-        pending = { screen: label.slice(0, 64), t: Date.now() };
+        current = { screen: label.slice(0, 64), t: Date.now() };
+        send({ kind: 'screen', screen: current.screen });
       } catch (e) {}
     },
     session: function () { return SID; }
