@@ -26,9 +26,11 @@
 
   var TABLE = BASE.replace(/\/+$/, '') + '/rest/v1/app_events';
   /* وسم المنشور اللي جاب الزيارة (اختياري): ?src=fb_page_2026-12-13_1 — وسم بس، مفيش أي بيانات شخصية */
+  /* وسم المصدر: src هو العقد، و ref مقبول كاسم بديل (نفس المعنى) */
   var SRC = (function () {
     try {
-      var m = /[?&]src=([A-Za-z0-9_.:-]{1,64})/.exec(location.search);
+      var q = location.search || '';
+      var m = /[?&]src=([A-Za-z0-9_.:-]{1,64})/.exec(q) || /[?&]ref=([A-Za-z0-9_.:-]{1,64})/.exec(q);
       return m ? m[1] : null;
     } catch (e) { return null; }
   })();
