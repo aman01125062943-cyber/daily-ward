@@ -117,13 +117,8 @@
     try {
       if (!SID) return;
       var data = payload(o);
-      if (urgent && navigator.sendBeacon) {
-        try {
-          var ok = navigator.sendBeacon(TABLE + '?apikey=' + encodeURIComponent(KEY),
-            new Blob([data], { type: 'application/json' }));
-          if (ok) return;
-        } catch (e) {}
-      }
+      /* مفيش sendBeacon هنا بقصد: بترجع "تم" والسيرفر بيرفض الطلب في صمت،
+         فآخر شاشة قبل ما الزائر يمشي كانت بتضيع. fetch + keepalive بيوصل. */
       var ctl = null, tmo = null;
       try {
         if (window.AbortController) { ctl = new AbortController(); tmo = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 6000); }
