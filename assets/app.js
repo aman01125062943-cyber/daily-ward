@@ -200,6 +200,8 @@
     var doneCount = 0;
     for (var i = 0; i < 5; i++) if (portionDone(cycleJuz, i, dayKey)) doneCount++;
     var nx = nextUnfinished(cycleJuz, w.times, dayKey, w.date);
+    var lockedIdx = -1;
+    for (var li = 0; li < 5; li++) { if (!portionUnlocked(li, w.times, w.date)) { lockedIdx = li; break; } }
 
     $('#heroTitle').textContent = doneCount === 5 ? 'وردك كامل النهاردة' : 'وردك النهاردة';
     var sub;
@@ -234,8 +236,6 @@
     }
 
     var hint = '';
-    var lockedIdx = -1;
-    for (var li = 0; li < 5; li++) { if (!portionUnlocked(li, w.times, w.date)) { lockedIdx = li; break; } }
     if (mj) {
       var mDone = 0;
       for (var mi = 0; mi < 5; mi++) if (portionDone(mj, mi, dayKey)) mDone++;
@@ -368,6 +368,31 @@
     if (on && !quiet) floatShow(3000);
   }
 
+  var wake = { lock: null, want: false };
+  function wakeSupported() { return !!(navigator.wakeLock && navigator.wakeLock.request); }
+  function wakeAcquire() {
+    if (!wakeSupported() || wake.lock || !wake.want) return;
+    try {
+      navigator.wakeLock.request('screen').then(function (l) {
+        wake.lock = l;
+        l.addEventListener('release', function () { wake.lock = null; });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function wakeSet(on) {
+    wake.want = !!on;
+    if (!on) {
+      var l = wake.lock;
+      wake.lock = null;
+      try { if (l) { var pr = l.release(); if (pr && pr.catch) pr.catch(function () {}); } } catch (e) {}
+      return;
+    }
+    wakeAcquire();
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && wake.want) wakeAcquire();
+  });
+
   function openReader(juz, portion, wardDate) {
     R.juz = juz; R.portion = portion; R.idx = 0; R.maxIdx = 0; R.qi = 0;
     R.day = wardDate || new Date(); startedOnce = false; wasPaused = false;
@@ -375,6 +400,7 @@
     rd.classList.toggle('immersive', !!settings.immersive);
     paintImmersiveBtn(!!settings.immersive);
     rd.hidden = false;
+    wakeSet(true);
     $('#readerTitle').textContent = 'الجزء ' + arNum(juz) + ' · ' + PRAYERS[portion].name;
     document.body.style.overflow = 'hidden';
     loadJuz(juz).then(function (data) {
@@ -410,6 +436,7 @@
   }
 
   function closeReader() {
+    wakeSet(false);
     exitLock();
     pauseAudio();
     silentStop();
@@ -894,7 +921,7 @@
     var wi = -1;
     for (var i = 0; i < WM.words.length; i++) { if (WM.words[i].el === el) { wi = i; break; } }
     if (wi >= 0) { WM.i = wi; paintWord(wi); }
-    if (readMode() === 'silent' && !WM.running) { WM.i = wi + 1; silentStart(); }
+    if (readMode() === 'silent' && !WM.running) { silentStart(); }
   }
 
   function silentStop() {
@@ -904,21 +931,28 @@
     if ($('#icoPlay') && $('#icoPause')) { setH($('#icoPlay'), false); setH($('#icoPause'), true); }
   }
 
+  function ayahLetters(k) {
+    var n = 0;
+    wordsOf(k).forEach(function (el) {
+      n += (stripTashkeel(el.textContent).match(/[\u0621-\u064A]/g) || []).length;
+    });
+    return n || 20;
+  }
+
   function silentStep() {
     if (!WM.running) return;
-    if (!WM.words.length || WM.i >= WM.words.length) { silentNext(); return; }
-    paintWord(WM.i);
-    var letters = (stripTashkeel(WM.words[WM.i].el.textContent).match(/[\u0621-\u064A]/g) || []).length;
-    var ms = (260 + letters * 42) / speedFactor();
-    WM.i++;
-    WM.timer = setTimeout(silentStep, Math.max(170, Math.min(1600, Math.round(ms))));
+    if (!R.ayahs.length || !R.ayahs[R.qi]) { silentStop(); return; }
+    if (WM.timer) { clearTimeout(WM.timer); WM.timer = null; }
+    var ms = (700 + ayahLetters(R.ayahs[R.qi]) * 55) / speedFactor();
+    WM.timer = setTimeout(silentNext, Math.max(900, Math.min(12000, Math.round(ms))));
   }
 
   function silentNext() {
+    if (!WM.running) return;
     if (R.qi < R.ayahs.length - 1) {
       R.qi++;
       highlightCurrent();
-      if (WM.running) silentStep();
+      silentStep();
     } else {
       silentStop();
       toast('خلص نصيب ' + PRAYERS[R.portion].name);
@@ -927,11 +961,11 @@
 
   function silentStart() {
     if (!R.ayahs.length) return;
-    if (!WM.words.length || WM.i >= WM.words.length) highlightCurrent();
     WM.running = true;
     setH($('#icoPlay'), true);
     setH($('#icoPause'), false);
     floatSync();
+    highlightCurrent();
     silentStep();
   }
 
@@ -1516,6 +1550,7 @@
     if (parts[0] === 'day' && parts[1]) {
       var dd = keyToDate(parts[1]);
       VIEW_DAY = isNaN(dd.getTime()) ? null : dd;
+      h = '#/home';
     } else if (parts[0] === 'home') {
       VIEW_DAY = null;
     }
