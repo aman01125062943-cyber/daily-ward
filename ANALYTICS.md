@@ -28,3 +28,16 @@ GET https://abacus.jasoncameron.dev/get/dailyward/ward
 GET https://abacus.jasoncameron.dev/get/dailyward/adhkar
 ```
 كل واحد بيرجع JSON بالشكل: `{"value": <عدد الزيارات>}`
+
+## قياس الجلسات (v2) — مجهول برضه
+- `assets/analytics-sessions.js` — بيقيس الجلسات والمدة والشاشات، وبيتبعت لـ Supabase.
+- بيتحمّل من كل صفحة بالسطرين:
+  ```html
+  <script>window.APP_ANALYTICS={app:"ward",url:"https://<project>.supabase.co",key:"sb_publishable_..."};</script>
+  <script src="assets/analytics-sessions.js?v=1" defer></script>
+  ```
+- الجدول: `public.app_events` (كتابة فقط للمجهول، القراءة الخام مقفولة؛ القراءة المجمّعة عبر `rpc/analytics_live`).
+- بيتبعت: معرّف جلسة عشوائي (sessionStorage، بيتمسح مع التاب)، تصنيف الجهاز/المتصفح/النظام، اسم الشاشة من الـhash، ومدة البقاء على الشاشة.
+- مفيش كوكيز، مفيش أسماء/إيميلات/حسابات، ومفيش أي بيانات بتتعرض في الواجهة.
+- `?qa=1` بيعلّم الزيارة كاختبار (`qa=true`) وبتتستبعد من الأرقام المعروضة.
+- أي فشل في الشبكة أو الخدمة بيتلقط في صمت.
