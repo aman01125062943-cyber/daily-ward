@@ -1459,11 +1459,11 @@
   var audioRetry = {};
 
   var RECITERS = [
-    { name: 'المنشاوي', folder: 'Minshawy_Murattal_128kbps', folder64: null },
-    { name: 'محمود خليل الحصري', folder: 'Husary_128kbps', folder64: 'Husary_64kbps' },
-    { name: 'عبد الباسط عبد الصمد', folder: 'Abdul_Basit_Murattal_192kbps', folder64: 'Abdul_Basit_Murattal_64kbps' },
-    { name: 'ماهر المعيقلي', folder: 'MaherAlMuaiqly128kbps', folder64: 'Maher_AlMuaiqly_64kbps' },
-    { name: 'عبد الرحمن السديس', folder: 'Abdurrahmaan_As-Sudais_192kbps', folder64: 'Abdurrahmaan_As-Sudais_64kbps' }
+    { name: 'المنشاوي', folder: 'Minshawy_Murattal_128kbps', folder64: null, qc: 9 },
+    { name: 'محمود خليل الحصري', folder: 'Husary_128kbps', folder64: 'Husary_64kbps', qc: 6 },
+    { name: 'عبد الباسط عبد الصمد', folder: 'Abdul_Basit_Murattal_192kbps', folder64: 'Abdul_Basit_Murattal_64kbps', qc: 2 },
+    { name: 'ماهر المعيقلي', folder: 'MaherAlMuaiqly128kbps', folder64: 'Maher_AlMuaiqly_64kbps', qc: null },
+    { name: 'عبد الرحمن السديس', folder: 'Abdurrahmaan_As-Sudais_192kbps', folder64: 'Abdurrahmaan_As-Sudais_64kbps', qc: 3 }
   ];
   function reciterObj() {
     var f = reciterFolder();
@@ -1498,7 +1498,10 @@
   function playCurrent() {
     var k = R.ayahs[R.qi];
     if (!k) return;
-    audio.src = ayahUrl(k);
+    var want = ayahUrl(k);
+    /* لو نفس الآية متحمّلة وواقفة في نصها: كمّل من مكانها بدل ما ترجع للأول */
+    var resume = (audio.src && audio.src.indexOf(want) >= 0 && audio.currentTime > 0.3 && audio.currentTime < (audio.duration || 1e9) - 0.3);
+    if (!resume) audio.src = want;
     audio.playbackRate = +settings.playRate || 1;
     R.repLeft = +settings.repeat || 1;
     fetchSegments(k);
@@ -1587,7 +1590,8 @@
     var paEl = $('#playerAyah'); if (paEl) paEl.textContent = 'آية ' + arNum(+k.split(':')[1]);
     if (settings.translate) renderTranslation(k);
     /* jump to the page that holds this ayah */
-    if (isScrollLayout()) { buildPlan(k); paintWord(0); if (readMode() === 'scroll') scrollAyahIntoView(k); return; }
+    fetchSegments(k);
+    if (isScrollLayout()) { buildPlan(k); if (qcId()) paintWord(0); if (readMode() === 'scroll') scrollAyahIntoView(k); return; }
     for (var i = 0; i < R.pages.length; i++) {
       var has = R.pages[i].lines.some(function (l) {
         return l.kind === 'text' && l.tokens.some(function (t) { return t.v === k; });
@@ -1595,7 +1599,7 @@
       if (has && i !== R.idx) { R.idx = i; renderPage('next', true); return; }
     }
     buildPlan(k);
-    paintWord(0);
+    if (qcId()) paintWord(0);
   }
 
   /* ---------------- reading modes ---------------- */
@@ -1768,39 +1772,47 @@
     if (readMode() === 'follow') centerWord(o.el);
   }
 
+  /* توقيتات الكلمات الحقيقية من quran.com (لكل قارئ) — مفتاح: <recitationId>|<ayah> */
   var SEG = {};
-  function applySegments(k) {
-    if (!SEG[k] || !SEG[k].length || !WM.words.length) return;
-    var n = WM.words.length, m = SEG[k].length;
-    WM.words.forEach(function (o, idx) {
-      var si = Math.min(m - 1, Math.floor(idx * m / n));
-      o.at = SEG[k][si].b;
-    });
-    WM.words[WM.words.length - 1].at = 1;
+  var SEG_PENDING = {};
+
+  function qcId() {
+    var o = reciterObj();
+    return (o && o.qc) ? o.qc : 0;
   }
+  function segKey(k) { return qcId() + '|' + k; }
 
   function fetchSegments(k) {
-    if (Object.prototype.hasOwnProperty.call(SEG, k)) return;
-    SEG[k] = null;
-    fetch('https://api.quran.com/api/v4/recitations/9/by_ayah/' + k + '?fields=segments')
+    var id = qcId();
+    if (!id || !k) return;
+    var key = id + '|' + k;
+    if (Object.prototype.hasOwnProperty.call(SEG, key) || SEG_PENDING[key]) return;
+    SEG_PENDING[key] = true;
+    fetch('https://api.quran.com/api/v4/recitations/' + id + '/by_ayah/' + k + '?fields=segments')
       .then(function (r) { return r.json(); })
       .then(function (j) {
         var af = (j.audio_files || [])[0];
-        var seg = af && af.segments;
-        if (!seg || !seg.length) return;
-        var total = seg[seg.length - 1][3] || 1;
-        SEG[k] = seg.map(function (x) { return { a: x[2] / total, b: x[3] / total }; });
-        if (WM.k === k) applySegments(k);
+        var seg = (af && af.segments) || null;
+        SEG[key] = (seg && seg.length) ? seg.map(function (x) { return [x[0], x[1], x[2], x[3]]; }) : null;
+        SEG_PENDING[key] = false;
       })
-      .catch(function () {});
+      .catch(function () { SEG_PENDING[key] = false; });
   }
 
+  /* التظليل بيتحرك من currentTime على توقيتات الكلمات الحقيقية (مش تقسيم متساوي) */
   function karaoke() {
     if (!audio.duration || !WM.words.length) return;
-    var f = audio.currentTime / audio.duration;
-    var i = WM.words.length - 1;
-    for (var j = 0; j < WM.words.length; j++) { if (f < WM.words[j].at) { i = j; break; } }
-    if (i !== WM.i) { WM.i = i; paintWord(i); }
+    var k = WM.k;
+    if (!k) return;
+    var seg = SEG[segKey(k)];
+    if (seg === undefined) { fetchSegments(k); return; }
+    if (!seg) return; /* القارئ ده مالوش توقيتات كلمات — مفيش تظليل كلمة بكلمة */
+    var ms = audio.currentTime * 1000;
+    var idx = 0;
+    for (var i = 0; i < seg.length; i++) {
+      if (ms >= seg[i][2]) idx = seg[i][0]; else break;
+    }
+    if (idx !== WM.i) { WM.i = idx; paintWord(idx); }
   }
 
   function renderJuzGrid() {
@@ -1863,6 +1875,7 @@
 
   /* يدوّر على الكلمة اللي اتقالت جوّا الآية الحالية ويحرّك التظليل */
   function micFeed(text) {
+    if (R.playing && audio && !audio.paused) return; /* الصوت شغال → الصوت هو اللي بيظلل */
     if (!WM.words.length) { highlightCurrent(); }
     var toks = micNorm(text).split(' ').filter(Boolean);
     if (!toks.length || !WM.words.length) return;
@@ -2116,7 +2129,7 @@
   audio.addEventListener('pause', floatSync);
   audio.addEventListener('timeupdate', function () {
     if (!audio.duration) return;
-    if (readMode() === 'recite' || readMode() === 'follow') karaoke();
+    if (readMode() === 'recite' || readMode() === 'follow' || readMode() === 'scroll') karaoke();
     $('#playerSeek').style.width = ((audio.currentTime / audio.duration) * 100).toFixed(1) + '%';
     var left = Math.max(0, audio.duration - audio.currentTime);
     $('#playerTime').textContent = arNum(Math.floor(left / 60)) + ':' + arNum(pad(Math.floor(left % 60), 2));
@@ -3611,7 +3624,10 @@
           var b = document.createElement('button');
           b.className = 'opt-row' + (r.folder === reciterFolder() ? ' on' : '');
           b.setAttribute('data-folder', r.folder);
-          b.innerHTML = '<span>' + r.name + (r.folder64 ? '' : ' <small style="opacity:.6;font-size:11px">· أوفلاين ١٢٨ (أغلى في المساحة)</small>') + '</span><span class="tick">\u2713</span>';
+          b.innerHTML = '<span>' + r.name
+            + (r.folder64 ? '' : ' <small style="opacity:.6;font-size:11px">· أوفلاين ١٢٨ (أغلى في المساحة)</small>')
+            + (r.qc ? '' : ' <small style="opacity:.6;font-size:11px">· بدون توقيت كلمات (مفيش تظليل كلمة بكلمة)</small>')
+            + '</span><span class="tick">\u2713</span>';
           b.onclick = function () {
             settings.reciter = r.folder; settings.reciterPicked = true; saveSettings();
             var lbl = $('#playerReciter'); if (lbl) lbl.textContent = r.name;
@@ -3760,6 +3776,9 @@
       }, 180);
     });
     var micBtn = $('#btnMic'); if (micBtn) micBtn.onclick = toggleMic;
+    window.__wardAudioState = function () { return { t: +(audio.currentTime || 0).toFixed(2), paused: audio.paused, dur: +(audio.duration || 0).toFixed(1), src: (audio.currentSrc || '').slice(-38) }; };
+    window.__wardSegs = function (k) { var v = SEG[segKey(k)]; return v ? v.length : (v === null ? 'none' : 'pending'); };
+    window.__wardSegAt = function (k, ms) { var v = SEG[segKey(k)]; if (!v) return null; var idx = 0; for (var i = 0; i < v.length; i++) { if (ms >= v[i][2]) idx = v[i][0]; else break; } return idx; };
     window.__wardMicFeed = function (t) { micFeed(t); };
     window.__wardMicSupported = function () { return !!micSR(); };
     var navBtn = $('#btnNav'); if (navBtn) navBtn.onclick = openNavSheet;
