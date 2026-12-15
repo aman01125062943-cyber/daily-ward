@@ -250,8 +250,14 @@
   }
   function pageOf(k) {
     if (PAGE_MAP && PAGE_MAP[k]) return PAGE_MAP[k];
+    /* احتياطي: حدود الجزء بس — ومش بنعرض رقم غير مؤكد لو الخريطة نفسها لسه ما وصلتش */
+    if (!PAGE_MAP) return null;
     var j = juzOfAyah(k), jz = INDEX.juzs[j - 1];
     return k === jz.from ? jz.p1 : jz.p2;
+  }
+  function pageRangeLabel(fromKey, toKey) {
+    var a = pageOf(fromKey), b = pageOf(toKey);
+    return (a == null || b == null) ? '—' : (arNum(a) + '–' + arNum(b));
   }
 
   /** مصدر واحد للحقيقة: نصيب اليوم بالكامل (آية البداية والنهاية)، وكل حاجة تتولّد منه */
@@ -486,7 +492,7 @@
     else if (nx >= 0) {
       var pp = dayPortions(w.date)[nx];
       var dr = dayRange(w.date);
-      sub = dayLabel(dr.sp) + ' · ' + arNum(dr.ayahs) + ' آية · صفحة ' + arNum(dr.pageFrom) + '–' + arNum(dr.pageTo) + ' · ' + rangeLabel(dr);
+      sub = dayLabel(dr.sp) + ' · ' + arNum(dr.ayahs) + ' آية · صفحة ' + pageRangeLabel(dr.ayahFrom, dr.ayahTo) + ' · ' + rangeLabel(dr);
     }
     else if (lockedIdx >= 0) sub = 'نصيب ' + PRAYERS[lockedIdx].label + ' هيفتح ' + fmtT(w.times[PRAYERS[lockedIdx].key]);
     else sub = 'كل الأنصبة مفتوحة';
@@ -2871,7 +2877,8 @@
     watchGsi();
     registerSW();
     loadIndex().then(function () {
-      return Promise.all([loadAdhkar(), loadQuarters()]);
+      /* خريطة آية→صفحة لازم تكون جاهزة قبل أول رسم — وإلا الأرقام بتظهر غلط لحظة وتتصحح بعدها */
+      return Promise.all([loadAdhkar(), loadQuarters(), loadPageMap()]);
     }).then(function () {
       /* لينك يوم متشارك: ?d=YYYY-MM-DD أو ?day=15 */
       var pd = dayParamDate();
