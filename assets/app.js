@@ -12,7 +12,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'auto', sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, immersive: false, clipHint: false }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, immersive: false, clipHint: false }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -37,7 +37,7 @@
   function keyToDate(k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 
   function applyTheme() {
-    var t = settings.theme || 'auto';
+    var t = settings.theme || 'light'; /* الافتراضي فاتح — الليلي المستخدم بيختاره */
     var dark = t === 'dark' || (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     var im = document.getElementById('icoMoon'), is2 = document.getElementById('icoSun');
@@ -45,6 +45,16 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', dark ? '#0B1512' : '#0D3B2E');
     $$('#themeSeg button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-theme-set') === t); });
+    $$('[data-theme-toggle]').forEach(function (el) {
+      el.textContent = dark ? '\u2600\uFE0F' : '\u{1F319}';
+      el.setAttribute('aria-label', dark ? 'الوضع الفاتح' : 'الوضع الليلي');
+    });
+  }
+
+  function toggleTheme() {
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    settings.theme = dark ? 'light' : 'dark';
+    saveSettings(); applyTheme();
   }
 
   var JUZ_NAMES = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر',
@@ -1703,12 +1713,16 @@
     ov.innerHTML =
       '<div class="readmode-bar">' +
         '<button id="readModeClose" class="readmode-x" type="button" aria-label="خروج من وضع القراءة">\u2715</button>' +
-        '<span class="readmode-hint">اسحب لتحت أو دوس \u2715 للخروج</span>' +
+        '<span class="readmode-hint">اسحب لتحت أو دوس ✕ للخروج</span>' +
+        '<button class="readmode-theme" type="button" data-theme-toggle aria-label="تبديل الوضع">\u{1F319}</button>' +
       '</div>' +
       '<div class="readmode-body" id="readModeBody">' + body.innerHTML + '</div>';
     document.body.appendChild(ov);
     document.body.classList.add('reading');
     document.getElementById('readModeClose').onclick = closeReadMode;
+    var rt = document.querySelector('#readMode .readmode-theme');
+    if (rt) rt.onclick = toggleTheme;
+    applyTheme();
     writeJSON(READ_KEY, 1);
     try { var fs = ov.requestFullscreen || ov.webkitRequestFullscreen; if (fs) { var pr = fs.call(ov); if (pr && pr.catch) pr.catch(function () {}); } } catch (e) {}
     var sy = 0, sx = 0;
@@ -1767,7 +1781,8 @@
 
     host.innerHTML =
       '<div class="day-wrap">' +
-        '<div class="day-h">' + greg + (hij ? ' · ' + hij : '') + '</div>' +
+        '<div class="day-top"><div class="day-h">' + greg + (hij ? ' · ' + hij : '') + '</div>' +
+          '<button class="day-theme" type="button" data-theme-toggle aria-label="تبديل الوضع">\u{1F319}</button></div>' +
         '<div class="day-j">الجزء ' + JUZ_NAMES[j - 1] + '</div>' +
         '<div class="day-btns">' +
           '<button id="dayListen" class="day-b" type="button">🔊 استمع للورد</button>' +
@@ -1781,6 +1796,8 @@
     document.getElementById('dayListen').onclick = function () { dayAudioToggle(date); };
     document.getElementById('dayRead').onclick = function () { openReadMode(); };
     document.getElementById('dayShareBtn').onclick = function () { dayShare(date); };
+    var dt = document.querySelector('#view-day .day-theme');
+    if (dt) dt.onclick = toggleTheme;
 
     return ayahTexts(j).then(function (map) {
       var body = document.getElementById('dayBody');
@@ -2007,11 +2024,7 @@
       var mq = window.matchMedia('(prefers-color-scheme: dark)');
       if (mq.addEventListener) mq.addEventListener('change', applyTheme);
     }
-    $('#btnTheme').onclick = function () {
-      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-      settings.theme = dark ? 'light' : 'dark';
-      saveSettings(); applyTheme();
-    };
+    $('#btnTheme').onclick = toggleTheme;
     $$('#themeSeg button').forEach(function (b) {
       b.onclick = function () {
         settings.theme = b.getAttribute('data-theme-set');

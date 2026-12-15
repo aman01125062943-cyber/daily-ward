@@ -511,7 +511,10 @@ html[data-theme="dark"] .speed-grid button.on{border-color:rgba(210,167,92,.75);
 
 /* ===== صفحة يوم متشارك (قراءة + استماع) ===== */
 .day-wrap{max-width:620px;margin:0 auto;padding:16px 4px calc(120px + var(--sab))}
-.day-h{font-family:'Amiri',serif;font-size:22px;font-weight:700;color:var(--green);text-align:center;margin-top:8px}
+.day-top{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px}
+.day-theme{position:absolute;left:0;top:0;width:38px;height:38px;border-radius:50%;background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow);font-size:17px;line-height:1;display:flex;align-items:center;justify-content:center}
+.readmode-theme{width:40px;height:40px;border-radius:50%;background:transparent;border:1px solid var(--line);font-size:17px;line-height:1;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.day-h{font-family:'Amiri',serif;font-size:22px;font-weight:700;color:var(--green);text-align:center;margin:0}
 .day-j{text-align:center;color:var(--muted);font-size:13.5px;margin-top:2px}
 .day-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 8px}
 .day-b{background:var(--green);color:var(--gold-3);border-radius:var(--r-md);padding:14px 10px;font-size:16px;font-weight:600;box-shadow:var(--shadow)}
@@ -522,6 +525,29 @@ html[data-theme="dark"] .speed-grid button.on{border-color:rgba(210,167,92,.75);
 .day-pt{font-weight:600;color:var(--gold);font-size:13px;margin-bottom:6px;border-bottom:1px solid var(--line);padding-bottom:4px}
 .day-ay{display:block;margin:0 0 8px;padding:2px 5px;border-radius:10px;font-family:'Scheherazade New','Amiri Quran','Amiri',serif;font-size:22px;line-height:2.0;color:var(--ink);transition:background .2s ease,box-shadow .2s ease}
 .day-ay.playing{background:rgba(195,154,78,.22);box-shadow:0 0 0 3px rgba(195,154,78,.16)}
+
+/* ===== الوضع الليلي: نص القرآن وشاشة القراءة ===== */
+html[data-theme="dark"] .day-h{color:#EBD3A2}
+html[data-theme="dark"] .day-b{background:#17594A;color:#F3E8D2}
+html[data-theme="dark"] .day-b.ghost{background:transparent;color:#D2A75C;border-color:rgba(234,240,234,.18)}
+html[data-theme="dark"] .day-b.alt{color:#EBD3A2;border-color:rgba(234,240,234,.14)}
+html[data-theme="dark"] .plan-row.head{background:#1B2A24;color:#EBD3A2}
+html[data-theme="dark"] .plan-row{border-bottom-color:rgba(234,240,234,.08)}
+html[data-theme="dark"] .plan-row .pc{color:#EBD3A2}
+html[data-theme="dark"] .plan-row .pt{color:#B9C7C0}
+html[data-theme="dark"] .plan-table{background:#12201B}
+html[data-theme="dark"] .plan-link a{color:#D2A75C}
+
+html[data-theme="dark"] .day-body{background:#15231D;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+html[data-theme="dark"] .day-ay{color:#DED4BE}
+html[data-theme="dark"] .day-ay .end{color:#EBD3A2;border-color:rgba(210,167,92,.55)}
+html[data-theme="dark"] .day-ay.playing{background:rgba(210,167,92,.18);box-shadow:0 0 0 3px rgba(210,167,92,.14)}
+html[data-theme="dark"] .day-pt{color:#D2A75C;border-bottom-color:rgba(234,240,234,.10)}
+html[data-theme="dark"] .readmode{background:#0F1A16}
+html[data-theme="dark"] .readmode-body .day-ay{color:#DED4BE}
+html[data-theme="dark"] .readmode-x{background:#D2A75C;color:#0B1512}
+html[data-theme="dark"] .readmode-bar{border-bottom-color:rgba(234,240,234,.10)}
+html[data-theme="dark"] .readmode-hint{color:#A9BAB0}
 
 /* ===== وضع القراءة الكامل ===== */
 body.reading{overflow:hidden}
