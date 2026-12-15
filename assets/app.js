@@ -1810,6 +1810,8 @@
 
 
   /* ---------------- جدول ٣٠ يوم (من بيانات المشروع نفسها) ---------------- */
+  var AR_MONTH = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
   function planRows() {
     var rows = [];
     for (var n = 1; n <= 30; n++) {
@@ -1850,7 +1852,7 @@
       var times = r.times.map(function (t) { return (t.t == null ? '—' : fmtT(t.t)); }).join(' · ');
       html += '<div class="plan-row" data-j="' + r.juz + '">' +
         '<span class="pc">' + arNum(r.n) + '</span>' +
-        '<span class="pd">' + r.key.slice(5) + '</span>' +
+        '<span class="pd">' + arNum(parseInt(r.key.slice(8), 10)) + ' ' + AR_MONTH[r.date.getMonth()] + '</span>' +
         '<span class="pj">' + arNum(r.juz) + '</span>' +
         '<span class="pt">' + times + '</span>' +
         '<span class="ps" data-ready="?">…</span>' +
