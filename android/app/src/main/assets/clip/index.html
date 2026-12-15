@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#10131f">
+<title>صانع مقاطع القرآن — الورد اليومي</title>
+<meta name="description" content="من الآية اللي بتقراها في الورد اليومي، اطلع فيديو ٩:١٦ بصوت القارئ الحقيقي وبخط المصحف">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="clip/clip.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="brand">
+    <span class="brand-mark">🗝️</span>
+    <div class="brand-text">
+      <h1>مفتاح الجنة</h1>
+      <p>صانع فيديوهات القرآن الكريم</p>
+    </div>
+  </div>
+  <a class="back" href="./">
+    الورد اليومي
+    <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+</header>
+
+<main class="layout">
+  <section class="panel controls">
+    <h2>الإعدادات</h2>
+
+    <label class="field">
+      <span>السورة</span>
+      <select id="surahSelect" disabled></select>
+    </label>
+
+    <div class="row">
+      <label class="field">
+        <span>من الآية</span>
+        <input type="number" id="ayahFrom" min="1" value="1" disabled>
+      </label>
+      <label class="field">
+        <span>إلى الآية</span>
+        <input type="number" id="ayahTo" min="1" value="4" disabled>
+      </label>
+    </div>
+    <p class="hint" id="rangeHint">حتى ١٠ آيات في الفيديو الواحد</p>
+
+    <label class="field">
+      <span>القارئ</span>
+      <select id="reciterSelect" disabled></select>
+    </label>
+
+    <label class="field">
+      <span>التنسيق (الخلفية)</span>
+      <div class="themes" id="themePicker"></div>
+    </label>
+
+    <div class="actions">
+      <button id="previewBtn" class="btn primary" disabled>▶ معاينة</button>
+      <button id="exportBtn" class="btn gold" disabled>⬇ تصدير فيديو</button>
+      <button id="stopBtn" class="btn ghost" disabled>■ إيقاف</button>
+    </div>
+
+    <p class="status" id="statusLine">جاري تحميل المصحف…</p>
+  </section>
+
+  <section class="panel stage">
+    <div class="canvas-wrap">
+      <canvas id="stage" width="1080" height="1920"></canvas>
+      <video id="resultVideo" controls playsinline hidden></video>
+    </div>
+    <div class="result-bar" id="resultBar" hidden>
+      <a id="downloadLink" class="btn gold" download>تحميل الفيديو</a>
+      <button id="newVideoBtn" class="btn ghost">فيديو جديد</button>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <p>النص القرآني: مصحف الورد اليومي · التلاوات: everyayah.com · خط Amiri Quran (رخصة OFL) — بصوت القارئ الحقيقي فقط</p>
+</footer>
+
+<script src="clip/player.js"></script>
+<script src="clip/clip.js"></script>
+</body>
+</html>

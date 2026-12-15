@@ -19,7 +19,8 @@
 - `clip/` — صانع المقاطع: `player.js` (الرسم على الكانفس والتسجيل)، `clip.js` (التوصيل والبيانات)، `clip.css`، `reciters.json`.
 - `sw.js` — service worker (كاش `ward-v2-N`).
 - `data/` — `index.json` (فهرس الأجزاء والسور)، `juz/01..30.json` (صفحات المصحف)، `adhkar.json`.
-- `fonts/` — خطوط عربية (Amiri، IBM Plex Sans Arabic، Tajawal) محلية.
+- `fonts/` — خطوط عربية محلية: **Scheherazade New** (نص القرآن — رخصة OFL في `fonts/OFL-ScheherazadeNew.txt`)، Amiri، IBM Plex Sans Arabic، Tajawal.
+- `data/tanzil/` — نص تانزيل العثماني بعلامات الوقف (٣٠ ملف، جزء لكل ملف). **المصدر وطريقة التنزيل في `data/SOURCE.md`**.
 
 ## صانع المقاطع (`clip/`)
 الوصول ليه من القارئ: زرار الكليب في شريط الصفحة (أو شريط ملء الشاشة)، أو بالضغط على رقم الآية في المصحف.

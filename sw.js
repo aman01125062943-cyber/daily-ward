@@ -1,5 +1,5 @@
 /* الورد اليومي — service worker (offline first) */
-var VERSION = 'ward-v2-6';
+var VERSION = 'ward-v2-45';
 var SHELL = VERSION + '-shell';
 var DATA = VERSION + '-data';
 var MEDIA = 'ward-media-v1';
@@ -20,6 +20,7 @@ var PRECACHE = [
   'fonts/Amiri-400.woff2',
   'fonts/Amiri-700.woff2',
   'fonts/AmiriQuran-400.woff2',
+  'fonts/ScheherazadeNew-400.woff2',
   'fonts/IBMPlexSansArabic-400.woff2',
   'fonts/IBMPlexSansArabic-500.woff2',
   'fonts/IBMPlexSansArabic-600.woff2',
@@ -27,6 +28,8 @@ var PRECACHE = [
   'fonts/Tajawal-Regular.ttf',
   'fonts/Tajawal-Bold.ttf',
   'data/ayah-juz.json',
+  'data/search-index.json',
+  'data/ayah-page.json',
   'clip/index.html',
   'clip/clip.css',
   'clip/clip.js',
@@ -55,7 +58,7 @@ self.addEventListener('activate', function (e) {
 });
 
 function isAudio(url) { return /everyayah\.com\/.*\.mp3/i.test(url); }
-function isJuz(url) { return /\/data\/juz\//.test(url); }
+function isJuz(url) { return /\/data\/(juz|tanzil)\//.test(url); }
 function isImage(url) { return /\/img\//.test(url); }
 
 self.addEventListener('fetch', function (e) {
