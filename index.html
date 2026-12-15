@@ -453,7 +453,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="assets/prayer.js?v=111"></script>
 <script src="assets/ward-logic.js?v=111"></script>
-<script src="assets/app.js?v=114"></script>
+<script src="assets/app.js?v=115"></script>
 <script src="assets/analytics.js?v=2" defer></script>
 <script>window.APP_ANALYTICS={app:"ward",url:"https://shmxwqxejeuyitvfuoie.supabase.co",key:"sb_publishable_-yzynuWK0hpFarHsn02IjA_tfyJABJf"};</script>
 <script src="assets/analytics-sessions.js?v=5" defer></script>
@@ -461,7 +461,10 @@
 <div class="sheet" id="audioSheet" hidden>
   <div class="sheet-panel">
     <div class="sheet-grip"></div>
-    <h3>الصوت والتلاوة</h3>
+    <div class="sheet-head">
+      <h3>الصوت والتلاوة</h3>
+      <button class="sheet-x" id="audioClose" aria-label="قفل">✕</button>
+    </div>
     <p class="sheet-sub">القارئ</p>
     <div class="opt-list" id="reciterList"></div>
     <p class="sheet-sub">السرعة</p>
@@ -482,11 +485,11 @@
     <div class="offline-box">
       <p id="offlineMsg">—</p>
       <button class="btn ghost" id="btnDlJuz">نزّل الجزء الحالي للاستماع أوفلاين</button>
-      <button class="btn ghost" id="btnClearAudio">امسح الصوت المحمّل</button>
+      <button class="btn-mini" id="btnClearAudio">امسح الصوت المحمّل</button>
       <div class="dl-bar"><div id="dlBar"></div></div>
       <p class="dl-note" id="dlNote">—</p>
+      <p class="dl-suggest" id="dlSuggest" hidden>الحصري ٦٤ — ٣٥ ميجا بدل ٥٤ للجزء <button id="btnSuggest64">استخدمه</button></p>
     </div>
-    <button class="btn" id="audioDone">تم</button>
   </div>
 </div>
 

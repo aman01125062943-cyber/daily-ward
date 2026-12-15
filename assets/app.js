@@ -3251,6 +3251,8 @@
           renderAudioSheet();
         };
       });
+      var sug = $('#dlSuggest');
+      if (sug) sug.hidden = !!reciterObj().folder64;
       var msg = $('#offlineMsg');
       if (msg) msg.textContent = navigator.onLine
         ? 'النت شغال — الصوت بيتحمّل عند الطلب آية آية، واللي اتسمع بيتخزن لوحده.'
@@ -3354,7 +3356,14 @@
     window.__wardSetAudioCap = function (mb) { settings.audioCapMB = +mb; storageNote(); return settings.audioCapMB; };
     window.__wardAudioIdx = function () { return audioIdx(); };
     window.__wardDownloadJuz = function (k) { return downloadJuz(k); };
-    var doneBtn = $('#audioDone'); if (doneBtn) doneBtn.onclick = function () { $('#audioSheet').hidden = true; };
+    var closeBtn = $('#audioClose'); if (closeBtn) closeBtn.onclick = function () { $('#audioSheet').hidden = true; };
+    var sugBtn = $('#btnSuggest64');
+    if (sugBtn) sugBtn.onclick = function () {
+      settings.reciter = 'Husary_128kbps'; saveSettings();
+      var lbl = $('#playerReciter'); if (lbl) lbl.textContent = reciterName();
+      renderAudioSheet(); storageNote('اتغير القارئ للحصري — أوفلاين ٦٤');
+      toast('القارئ: الحصري');
+    };
     var shEl = $('#audioSheet'); if (shEl) shEl.onclick = function (e) { if (e.target === shEl) shEl.hidden = true; };
 
     $('#btnCloseSpeed').onclick = function () { $('#speedSheet').hidden = true; };
