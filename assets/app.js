@@ -12,7 +12,14 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null, cardTheme: 'dark', notified: null, lastPos: null, reciter: 'Minshawy_Murattal_128kbps', playRate: 1, repeat: 1, translate: false }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'scroll', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null, cardTheme: 'dark', notified: null, lastPos: null, reciter: 'Minshawy_Murattal_128kbps', playRate: 1, repeat: 1, translate: false }, readJSON(K_SET, {}));
+
+  /* v123: «تمرير حر بين الصفحات» بقى الوضع الافتراضي — ترقية لمرة واحدة */
+  if (!settings.modeV2) {
+    if (settings.readMode === 'recite' || !settings.readMode) settings.readMode = 'scroll';
+    settings.modeV2 = true;
+    try { localStorage.setItem(K_SET, JSON.stringify(settings)); } catch (e) {}
+  }
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -1052,6 +1059,7 @@
   }
 
   function closeReader() {
+    micStop();
     wakeSet(false);
     exitLock();
     pauseAudio();
@@ -1268,7 +1276,7 @@
   }
 
   function goPage(delta) {
-    if (readMode() === 'follow') {
+    if (isScrollLayout()) {
       var wrap = $('#mushafWrap');
       if (!wrap) return;
       var h = wrap.clientHeight + 12;
@@ -1824,6 +1832,101 @@
 
   /* ---------------- ورقة التنقّل: جزء / سورة / صفحة ---------------- */
   var NAV_TAB = 'juz';
+
+  /* ---------------- المايك: يقرأ والكلمة تتظلل معاه ---------------- */
+  var MIC = { rec: null, on: false, i: 0, ayah: null };
+
+  function micSR() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
+
+  function micNorm(t) {
+    return String(t || '')
+      .replace(/[\u0617-\u061A\u064B-\u0652\u0670\u06D6-\u06ED\u0640\u0653-\u0655]/g, '')
+      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A').replace(/\u0626/g, '\u064A')
+      .replace(/\u0624/g, '\u0648').replace(/\u0629/g, '\u0647')
+      .replace(/[^\u0621-\u064A ]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
+
+  function paintMicBtn() {
+    var b = $('#btnMic');
+    if (!b) return;
+    b.classList.toggle('on', !!MIC.on);
+    b.setAttribute('aria-pressed', MIC.on ? 'true' : 'false');
+    b.setAttribute('aria-label', MIC.on ? 'إيقاف المايك' : 'اقرأ والمايك يتابعك');
+  }
+
+  function micReset() {
+    MIC.i = 0;
+    MIC.ayah = WM.k || (R.ayahs && R.ayahs[R.qi]) || null;
+  }
+
+  /* يدوّر على الكلمة اللي اتقالت جوّا الآية الحالية ويحرّك التظليل */
+  function micFeed(text) {
+    if (!WM.words.length) { highlightCurrent(); }
+    var toks = micNorm(text).split(' ').filter(Boolean);
+    if (!toks.length || !WM.words.length) return;
+    var tk = toks[toks.length - 1];
+    for (var d = 0; d < 8; d++) {
+      var idx = MIC.i + d;
+      if (idx >= WM.words.length) break;
+      var ex = micNorm(WM.words[idx].el.textContent);
+      if (!ex) continue;
+      if (ex === tk || ex.indexOf(tk) === 0 || tk.indexOf(ex) === 0) {
+        MIC.i = idx;
+        WM.i = idx;
+        paintWord(idx);
+        scrollAyahIntoView(WM.k);
+        return;
+      }
+    }
+  }
+
+  function micStart() {
+    var SR = micSR();
+    if (!SR) {
+      toast('المايك محتاج Chrome — افتح نفس اللينك في Chrome');
+      return;
+    }
+    if (!WM.words.length) highlightCurrent();
+    micReset();
+    var rec = new SR();
+    rec.lang = 'ar-SA';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    rec.onresult = function (ev) {
+      var t = '';
+      for (var i = ev.resultIndex; i < ev.results.length; i++) t += ev.results[i][0].transcript + ' ';
+      micFeed(t);
+    };
+    rec.onerror = function (ev) {
+      var e2 = ev && ev.error;
+      if (e2 === 'not-allowed' || e2 === 'service-not-allowed') { toast('لازم تسمح للموقع يستخدم المايك'); micStop(); }
+    };
+    rec.onend = function () {
+      if (MIC.on) { try { rec.start(); } catch (e) {} }
+    };
+    try { rec.start(); } catch (e) { toast('مش قادر أشغّل المايك على المتصفح ده'); return; }
+    MIC.rec = rec; MIC.on = true;
+    paintMicBtn();
+    toast('اقرأ بصوتك — الكلمة اللي بتقراها هتنوّر');
+  }
+
+  function micStop() {
+    MIC.on = false;
+    if (MIC.rec) { try { MIC.rec.onend = null; MIC.rec.stop(); } catch (e) {} }
+    MIC.rec = null;
+    paintMicBtn();
+  }
+
+  function toggleMic() {
+    if (!micSR()) {
+      toast('المايك محتاج Chrome — افتح نفس اللينك في Chrome (مش شغال جوه التطبيق)');
+      return;
+    }
+    if (MIC.on) micStop(); else micStart();
+  }
 
   function openNavSheet() {
     var sh = $('#navSheet'); if (!sh) return;
@@ -3656,6 +3759,9 @@
         if (R.ayahs && R.ayahs.length && R.qi != null && R.qi >= 0) paintAyah(R.ayahs[R.qi]);
       }, 180);
     });
+    var micBtn = $('#btnMic'); if (micBtn) micBtn.onclick = toggleMic;
+    window.__wardMicFeed = function (t) { micFeed(t); };
+    window.__wardMicSupported = function () { return !!micSR(); };
     var navBtn = $('#btnNav'); if (navBtn) navBtn.onclick = openNavSheet;
     $$('#navTabs .nav-tab').forEach(function (b) {
       b.onclick = function () { paintNavTab(b.getAttribute('data-nt')); };
@@ -3770,6 +3876,7 @@
       var dx = e.changedTouches[0].clientX - sx;
       var dy = e.changedTouches[0].clientY - sy;
       var adx = Math.abs(dx), ady = Math.abs(dy);
+      if (isScrollLayout()) return; /* تمرير حر: السحب ملك للمتصفح، مفيش تقليب صفحات */
       if (adx > 45 && adx > ady * 1.4) {
         if (dx < 0) goPage(1); else goPage(-1);
         return;
