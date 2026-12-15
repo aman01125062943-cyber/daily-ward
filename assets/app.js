@@ -1673,22 +1673,23 @@
     var els = $$('.w[data-a="' + k + '"], .end[data-a="' + k + '"]', page);
     if (!els.length) return;
     var pr = page.getBoundingClientRect();
-    var groups = {};
+    /* التجميع بالسطر نفسه (مش بأعلى الـrect) عشان دايرة الرقم تندمج مع سطرها
+       وما تعملش مستطيل زيادة بارتفاع مختلف */
+    var byLine = [];
     els.forEach(function (el) {
+      var line = el.closest('.line') || el.closest('.lines') || page;
+      var g = null;
+      for (var q = 0; q < byLine.length; q++) if (byLine[q].line === line) { g = byLine[q]; break; }
+      if (!g) { g = { line: line, top: 1e9, bottom: -1e9, left: 1e9, right: -1e9 }; byLine.push(g); }
       var rects = el.getClientRects();
       for (var i = 0; i < rects.length; i++) {
         var r = rects[i];
         if (!r.width && !r.height) continue;
-        var key = Math.round(r.top);
-        var g = groups[key];
-        if (!g) { groups[key] = { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }
-        else {
-          g.top = Math.min(g.top, r.top); g.bottom = Math.max(g.bottom, r.bottom);
-          g.left = Math.min(g.left, r.left); g.right = Math.max(g.right, r.right);
-        }
+        g.top = Math.min(g.top, r.top); g.bottom = Math.max(g.bottom, r.bottom);
+        g.left = Math.min(g.left, r.left); g.right = Math.max(g.right, r.right);
       }
     });
-    var rows = Object.keys(groups).map(function (key) { return groups[key]; });
+    var rows = byLine.filter(function (g) { return g.bottom > g.top; });
     rows.sort(function (a, b) { return a.top - b.top; });
     if (!rows.length) return;
     var padX = 6, padTop = 4, padBottom = 4;
