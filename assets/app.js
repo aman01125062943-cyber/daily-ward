@@ -12,7 +12,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null, cardTheme: 'dark' }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null, cardTheme: 'dark', notified: null, lastPos: null }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -72,21 +72,52 @@
   function notifySupported() { return typeof window !== 'undefined' && 'Notification' in window; }
 
   /** إشعار واحد في اليوم: لما يكون فات أول نصيب ومفيش قراءة النهاردة */
-  function maybeDailyNotify(w) {
-    if (!settings.remind || !notifySupported()) return;
-    if (Notification.permission !== 'granted') return;
-    if (settings.lastNotify === dayKeyOf(new Date())) return;
-    if (dayCounted(dayKeyOf(new Date()))) return;
-    var t = w && w.times ? w.times.fajr : null;
-    var mins = t != null ? t : 5 * 60;
-    var nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-    if (nowMin < mins) return;
-    try {
-      new Notification('ورد النهاردة مستنيك', { body: 'نصيب واحد بس ويفتح لك باقي اليوم — ابدأ من «افتح وردك».', tag: 'ward-daily', dir: 'rtl', lang: 'ar' });
-      settings.lastNotify = dayKeyOf(new Date());
-      saveSettings();
-    } catch (e) {}
+  /** إشعارات المواعيد: إشعار واحد لكل صلاة فتح نصيبها، وواحد قبل نص الليل لو لسه فاضل — وكل واحد بيتسجل إنه اتبعت */
+  function tickNotifs(w) {
+    if (!settings.remind || !notifySupported()) return [];
+    if (Notification.permission !== 'granted') return [];
+    var L = window.WardLogic;
+    if (!L) return [];
+    w = w || activeWard();
+    var today = dayKeyOf(new Date());
+    if (!settings.notified || settings.notified.day !== today) settings.notified = { day: today, ids: [] };
+    var juz = juzForDate(w.date);
+    var done = {};
+    for (var i = 0; i < 5; i++) done[PRAYERS[i].key] = portionDone(juz, i, today);
+    var nowMin = Prayer.nowMinutes(city().tz);
+    var due = L.dueNotifs({ times: w.times, nowMin: nowMin, done: done, sent: settings.notified.ids });
+    /* كل اللي فات بيتسجل إنه اتبعت، بس بنعرض آخر واحد بس + تنبيه نص الليل */
+    due.forEach(function (id) { if (L.capDue(due).indexOf(id) < 0) settings.notified.ids.push(id); });
+    due = L.capDue(due);
+    var fired = [];
+    due.forEach(function (id) {
+      var info = {};
+      if (id === 'night') {
+        var left = -1;
+        for (var k = 0; k < 5; k++) if (!done[PRAYERS[k].key]) left = k;
+        info.left = left >= 0 ? PRAYERS[left].name : '';
+      } else {
+        var idx = -1;
+        for (var q = 0; q < 5; q++) if (PRAYERS[q].key === id) idx = q;
+        if (idx >= 0) {
+          var p = dayPortions(w.date)[idx];
+          info.range = arNum(p.p1) + '–' + arNum(p.p2);
+          info.surah = ayahRangeLabel(p.from, p.to);
+        }
+      }
+      var t = L.notifText(id, info);
+      try {
+        new Notification(t.title, { body: t.body, tag: 'ward-' + today + '-' + id, dir: 'rtl', lang: 'ar' });
+        settings.notified.ids.push(id);
+        fired.push(id);
+        toast(t.title); /* نفس التنبيه جوه التطبيق لو مفتوح */
+      } catch (e) {}
+    });
+    if (fired.length) saveSettings();
+    return fired;
   }
+
+
 
   /* ---------------- helpers ---------------- */
   var AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -2858,13 +2889,13 @@
         Notification.requestPermission().then(function (perm) {
           if (perm !== 'granted') { toast('الإشعارات مقفولة من إعدادات المتصفح'); settings.remind = false; saveSettings(); paintStreak(); return; }
           settings.remind = true; saveSettings(); paintStreak(); toast('هنفكّرك كل يوم لو لسه ما قرأتش');
-          maybeDailyNotify(activeWard());
+          tickNotifs(activeWard());
         });
         return;
       }
       if (on && !notifySupported()) { toast('المتصفح ده مش بيدعم الإشعارات'); this.checked = false; return; }
       settings.remind = on; saveSettings(); paintStreak();
-      if (on) { toast('هنفكّرك كل يوم لو لسه ما قرأتش'); maybeDailyNotify(activeWard()); }
+      if (on) { toast('هنفكّرك كل يوم لو لسه ما قرأتش'); tickNotifs(activeWard()); }
     };
 
     $('#btnCloseReader').onclick = closeReader;
@@ -3166,10 +3197,14 @@
       if (pd) { location.hash = '#/day/' + dayKeyOf(pd); }
       route();
       applyEntry();
-      try { maybeDailyNotify(activeWard()); } catch (e) {}
-      setInterval(function () {
-        if (!document.hidden && !$('#reader').hidden === false) { /* keep light */ }
-      }, 60000);
+      try { tickNotifs(activeWard()); } catch (e) {}
+      setInterval(function () { try { tickNotifs(activeWard()); } catch (e) {} }, 60000);
+      if (urlParam('qa')) {
+        window.__wardNotifyTick = function () { return tickNotifs(activeWard()); };
+        window.__wardSetNow = function (m) { Prayer.nowMinutes = function () { return m; }; };
+        window.__wardResetNotified = function () { settings.notified = { day: dayKeyOf(new Date()), ids: [] }; saveSettings(); };
+        window.__wardNotified = function () { return settings.notified; };
+      }
     }).catch(function (err) {
       console.error(err);
       toast('تعذّر تحميل بيانات المصحف — راجع النت');
