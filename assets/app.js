@@ -1648,8 +1648,63 @@
 
   function paintAyah(k) {
     $$('.w.curAyah').forEach(function (e) { e.classList.remove('curAyah'); });
-    if (!k) return;
+    if (!k) { clearAyahBand(); return; }
     wordsOf(k).forEach(function (e) { e.classList.add('curAyah'); });
+    drawAyahBand(k);
+  }
+
+  /* باند خلفية على الآية الحالية كاملة — طبقة مستقلة ورا النص */
+  function clearAyahBand() {
+    $$('.ayah-band-layer').forEach(function (l) { l.innerHTML = ''; });
+  }
+
+  function drawAyahBand(k) {
+    var first = wordsOf(k)[0];
+    if (!first) { clearAyahBand(); return; }
+    var page = first.closest('.page');
+    if (!page) { clearAyahBand(); return; }
+    var layer = page.querySelector('.ayah-band-layer');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.className = 'ayah-band-layer';
+      page.insertBefore(layer, page.firstChild);
+    }
+    layer.innerHTML = '';
+    var els = $$('.w[data-a="' + k + '"], .end[data-a="' + k + '"]', page);
+    if (!els.length) return;
+    var pr = page.getBoundingClientRect();
+    var groups = {};
+    els.forEach(function (el) {
+      var rects = el.getClientRects();
+      for (var i = 0; i < rects.length; i++) {
+        var r = rects[i];
+        if (!r.width && !r.height) continue;
+        var key = Math.round(r.top);
+        var g = groups[key];
+        if (!g) { groups[key] = { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }
+        else {
+          g.top = Math.min(g.top, r.top); g.bottom = Math.max(g.bottom, r.bottom);
+          g.left = Math.min(g.left, r.left); g.right = Math.max(g.right, r.right);
+        }
+      }
+    });
+    var padY = 4, padX = 6;
+    var rows = Object.keys(groups).map(function (key) { return groups[key]; });
+    rows.sort(function (a, b) { return a.top - b.top; });
+    /* نخلي صفوف الآية يلتحموا في بلوك واحد بدل شرايط منفصلة */
+    for (var i = 0; i < rows.length - 1; i++) {
+      var gap = rows[i + 1].top - rows[i].bottom;
+      if (gap > 0 && gap < 30) { var half = gap / 2; rows[i].bottom += half; rows[i + 1].top -= half; }
+    }
+    rows.forEach(function (g) {
+      var d = document.createElement('div');
+      d.className = 'ayah-band';
+      d.style.top = (g.top - pr.top - padY) + 'px';
+      d.style.height = (g.bottom - g.top + padY * 2) + 'px';
+      d.style.left = (g.left - pr.left - padX) + 'px';
+      d.style.width = (g.right - g.left + padX * 2) + 'px';
+      layer.appendChild(d);
+    });
   }
 
   function paintWord(i) {
@@ -1811,6 +1866,7 @@
   }
 
   function clearHighlights() {
+    clearAyahBand();
     $$('.w.curAyah').forEach(function (e) { e.classList.remove('curAyah'); });
     $$('.w.cur').forEach(function (e) { e.classList.remove('cur'); });
     WM.words = []; WM.k = null; WM.i = 0;
@@ -3537,6 +3593,7 @@
     var dlBtn = $('#btnDlJuz'); if (dlBtn) dlBtn.onclick = downloadJuz;
     var clrBtn = $('#btnClearAudio'); if (clrBtn) clrBtn.onclick = clearAudio;
     window.__wardSetAudioCap = function (mb) { settings.audioCapMB = +mb; storageNote(); return settings.audioCapMB; };
+    window.__wardPaintAyah = function (k) { paintAyah(k); };
     window.__wardAudioIdx = function () { return audioIdx(); };
     window.__wardDownloadJuz = function (k) { return downloadJuz(k); };
     var ob = $('#openBackup'); if (ob) ob.onclick = function () { $('#backupSheet').hidden = false; };
@@ -3546,6 +3603,13 @@
     });
     document.querySelectorAll('#backupSheet,#timesSheet').forEach(function (sh) {
       sh.addEventListener('click', function (e) { if (e.target === sh) sh.hidden = true; });
+    });
+    var bandResizeT = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(bandResizeT);
+      bandResizeT = setTimeout(function () {
+        if (R.ayahs && R.ayahs.length && R.qi != null && R.qi >= 0) paintAyah(R.ayahs[R.qi]);
+      }, 180);
     });
     var navBtn = $('#btnNav'); if (navBtn) navBtn.onclick = openNavSheet;
     $$('#navTabs .nav-tab').forEach(function (b) {
