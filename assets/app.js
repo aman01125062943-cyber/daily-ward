@@ -1585,17 +1585,32 @@
     return out;
   }
 
+  /* النص المعروض = نص تانزيل العثماني بالحرف (data/tanzil/NN.json) — المصدر موثّق في data/SOURCE.md.
+     لو ملف تانزيل مش موجود، بنرجع لتوكنات data/juz/NN.json. */
+  var TZ_CACHE = {};
+  function loadTanzil(juz) {
+    if (TZ_CACHE[juz]) return Promise.resolve(TZ_CACHE[juz]);
+    return loadJSON('data/tanzil/' + pad(juz, 2) + '.json').then(function (d) {
+      TZ_CACHE[juz] = d.ayahs || {};
+      return TZ_CACHE[juz];
+    });
+  }
+
   function ayahTexts(juz) {
-    return loadJuz(juz).then(function (d) {
+    return Promise.all([loadJuz(juz), loadTanzil(juz).catch(function () { return null; })]).then(function (res) {
+      var d = res[0], tz = res[1];
       var map = {};
       (d.pages || []).forEach(function (pg) {
         (pg.lines || []).forEach(function (ln) {
           (ln.tokens || []).forEach(function (tk) {
             if (!tk.v) return;
-            map[tk.v] = (map[tk.v] || '') + (tk.e ? ' ' + tk.t : (map[tk.v] ? ' ' : '') + tk.t);
+            /* U+0640 تطويل شكلي قبل الألف الخنجرية — بيتشال في العرض بس (مش من الملف) عشان الحركات تقرب من الحروف */
+            var tv = String(tk.t).replace(/\u0640/g, '');
+            map[tk.v] = (map[tk.v] || '') + (tk.e ? ' ' + tv : (map[tk.v] ? ' ' : '') + tv);
           });
         });
       });
+      if (tz) { Object.keys(tz).forEach(function (k) { map[k] = tz[k]; }); }
       return map;
     });
   }
@@ -1614,11 +1629,13 @@
     clearTimeout(DAY.timer);
     if (DAY.audio) { try { DAY.audio.pause(); } catch (e) {} }
     var b = document.getElementById('dayListen');
+    dayHighlight(null);
     if (b) b.textContent = '🔊 استمع للورد';
   }
 
   function dayAudioFail() {
     DAY.playing = false;
+    dayHighlight(null);
     var b = document.getElementById('dayListen');
     if (b) b.textContent = '🔊 استمع للورد';
     toast('الصوت مش متاح دلوقتي — تقدر تقرا الورد عادي');
@@ -1630,6 +1647,7 @@
     var btn = document.getElementById('dayListen');
     if (btn) btn.textContent = '⏹ وقف الاستماع (' + arNum(DAY.i + 1) + '/' + arNum(DAY.list.length) + ')';
     DAY.audio.src = ayahUrl(k);
+    dayHighlight(k);
     var pr = DAY.audio.play();
     if (pr && pr.catch) pr.catch(dayAudioFail);
     /* لو الصوت ما اشتغلش في ٩ ثواني (شبكة/ملف مش موجود) — نوقف ونقول للمستخدم، القراءة تفضل شغالة */
@@ -1658,6 +1676,73 @@
     }
     dayAudioNext();
   }
+
+  /* ---------------- تظليل الآية اللي بتتقرأ ---------------- */
+  function dayHighlight(k) {
+    var old = document.querySelectorAll('.day-ay.playing');
+    for (var i = 0; i < old.length; i++) old[i].classList.remove('playing');
+    if (!k) return;
+    var all = document.querySelectorAll('.day-ay[data-k="' + k + '"]');
+    for (var j = 0; j < all.length; j++) all[j].classList.add('playing');
+    var ov = document.getElementById('readMode');
+    var el = (ov && ov.querySelector('.day-ay[data-k="' + k + '"]')) || document.querySelector('.day-ay[data-k="' + k + '"]');
+    if (el && el.scrollIntoView) {
+      try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); }
+    }
+  }
+
+  /* ---------------- وضع القراءة الكامل ---------------- */
+  var READ_KEY = 'ward_reading';
+  function openReadMode() {
+    if (document.getElementById('readMode')) return;
+    var body = document.getElementById('dayBody');
+    if (!body || !body.querySelector('.day-ay')) { toast('النص لسه بيتحمّل'); return; }
+    var ov = document.createElement('div');
+    ov.id = 'readMode';
+    ov.className = 'readmode';
+    ov.innerHTML =
+      '<div class="readmode-bar">' +
+        '<button id="readModeClose" class="readmode-x" type="button" aria-label="خروج من وضع القراءة">\u2715</button>' +
+        '<span class="readmode-hint">اسحب لتحت أو دوس \u2715 للخروج</span>' +
+      '</div>' +
+      '<div class="readmode-body" id="readModeBody">' + body.innerHTML + '</div>';
+    document.body.appendChild(ov);
+    document.body.classList.add('reading');
+    document.getElementById('readModeClose').onclick = closeReadMode;
+    writeJSON(READ_KEY, 1);
+    try { var fs = ov.requestFullscreen || ov.webkitRequestFullscreen; if (fs) { var pr = fs.call(ov); if (pr && pr.catch) pr.catch(function () {}); } } catch (e) {}
+    var sy = 0, sx = 0;
+    ov.addEventListener('touchstart', function (e) {
+      var b = document.getElementById('readModeBody');
+      if (b && b.scrollTop > 4) { sy = -1; return; }
+      var t = e.touches[0]; sy = t.clientY; sx = t.clientX;
+    }, { passive: true });
+    ov.addEventListener('touchend', function (e) {
+      if (sy < 0) return;
+      var t = e.changedTouches[0];
+      if (t.clientY - sy > 90 && Math.abs(t.clientX - sx) < 70) closeReadMode();
+    }, { passive: true });
+  }
+
+  function closeReadMode() {
+    var ov = document.getElementById('readMode');
+    if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    document.body.classList.remove('reading');
+    writeJSON(READ_KEY, 0);
+    if (document.fullscreenElement && document.exitFullscreen) { try { var pr = document.exitFullscreen(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
+  }
+
+  function restoreReadMode() {
+    if (!readJSON(READ_KEY, 0)) return;
+    if (!document.getElementById('dayBody')) return;
+    openReadMode();
+  }
+
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeReadMode(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    if (readJSON(READ_KEY, 0) && !document.getElementById('readMode')) restoreReadMode();
+  });
 
   function openDayView(date) {
     var host = document.getElementById('view-day');
@@ -1690,12 +1775,11 @@
           '<button id="dayShareBtn" class="day-b ghost" type="button">🔗 شارك</button>' +
         '</div>' +
         '<div id="dayBody" class="day-body"><div class="day-load">بنجهّز الورد…</div></div>' +
+        '<div class="plan-link"><a href="#/plan">📅 جدول الـ٣٠ يوم كامل</a></div>' +
       '</div>';
 
     document.getElementById('dayListen').onclick = function () { dayAudioToggle(date); };
-    document.getElementById('dayRead').onclick = function () {
-      var b = document.getElementById('dayBody'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
+    document.getElementById('dayRead').onclick = function () { openReadMode(); };
     document.getElementById('dayShareBtn').onclick = function () { dayShare(date); };
 
     return ayahTexts(j).then(function (map) {
@@ -1711,14 +1795,79 @@
         list.forEach(function (k) {
           var t = map[k];
           if (!t) return;
-          html += '<span class="day-ay">' + t + '</span> ';
+          var kn = String(k).split(':');
+          html += '<span class="day-ay" data-k="' + k + '"><span class="ay-body">' + t + '</span> <span class="end">' + arNum(parseInt(kn[1], 10)) + '</span></span>';
         });
         html += '</div>';
       });
       body.innerHTML = html || '<div class="day-load">النص مش متاح للجزء ده.</div>';
+      restoreReadMode();
     }).catch(function () {
       var body = document.getElementById('dayBody');
       if (body) body.innerHTML = '<div class="day-load">النص مش متاح دلوقتي.</div>';
+    });
+  }
+
+
+  /* ---------------- جدول ٣٠ يوم (من بيانات المشروع نفسها) ---------------- */
+  function planRows() {
+    var rows = [];
+    for (var n = 1; n <= 30; n++) {
+      var d = addDays(START_DAY, n - 1);
+      var j = juzForDate(d);
+      var tms = timesFor(d);
+      rows.push({
+        n: n,
+        date: d,
+        key: dayKeyOf(d),
+        juz: j,
+        times: PRAYERS.map(function (p) { return { k: p.key, name: p.name, t: tms[p.key] }; }),
+        portions: (INDEX.juzs[j - 1] || {}).portions || [],
+        adhkar: (ADHKAR || []).length
+      });
+    }
+    return rows;
+  }
+
+  function openPlanView() {
+    var host = document.getElementById('view-plan');
+    if (!host) {
+      host = document.createElement('section');
+      host.id = 'view-plan';
+      host.className = 'view';
+      document.body.appendChild(host);
+    }
+    ['view-home', 'view-adhkar', 'view-stats', 'view-dhikr', 'view-day'].forEach(function (id) {
+      var el = document.getElementById(id); if (el) el.hidden = true;
+    });
+    host.hidden = false;
+    window.scrollTo(0, 0);
+    var rows = planRows();
+    var html = '<div class="plan-wrap"><h1 class="plan-h">جدول ٣٠ يوم</h1>' +
+      '<div class="plan-sub">الجزء والأنصبة والمواقيت من بيانات المشروع · الأذكار ' + arNum((ADHKAR || []).length) + ' ذكر لكل صلاة</div>' +
+      '<div class="plan-table"><div class="plan-row head"><span>اليوم</span><span>التاريخ</span><span>الجزء</span><span>المواقيت</span><span>الحالة</span></div>';
+    rows.forEach(function (r) {
+      var times = r.times.map(function (t) { return (t.t == null ? '—' : fmtT(t.t)); }).join(' · ');
+      html += '<div class="plan-row" data-j="' + r.juz + '">' +
+        '<span class="pc">' + arNum(r.n) + '</span>' +
+        '<span class="pd">' + r.key.slice(5) + '</span>' +
+        '<span class="pj">' + arNum(r.juz) + '</span>' +
+        '<span class="pt">' + times + '</span>' +
+        '<span class="ps" data-ready="?">…</span>' +
+      '</div>';
+    });
+    html += '</div></div>';
+    host.innerHTML = html;
+    /* حالة الجاهزية: هل ملف الجزء موجود فعلًا على السيرفر */
+    rows.forEach(function (r) {
+      var url = 'data/juz/' + pad(r.juz, 2) + '.json';
+      fetch(url, { method: 'HEAD' }).then(function (res) {
+        var cell = host.querySelector('.plan-row[data-j="' + r.juz + '"] .ps');
+        if (cell) { cell.textContent = res.ok ? '✅' : '⚠️'; cell.setAttribute('data-ready', res.ok ? '1' : '0'); }
+      }).catch(function () {
+        var cell = host.querySelector('.plan-row[data-j="' + r.juz + '"] .ps');
+        if (cell) { cell.textContent = '⚠️'; cell.setAttribute('data-ready', '0'); }
+      });
     });
   }
 
@@ -1737,6 +1886,7 @@
         return;
       }
     }
+    if (parts[0] === 'plan') { openPlanView(); setNavActive('#/home'); return; }
     if (parts[0] === 'day' && parts[1]) {
       var dd = keyToDate(parts[1]);
       if (!isNaN(dd.getTime())) { openDayView(dd); setNavActive('#/home'); return; }
@@ -1755,6 +1905,7 @@
       return;
     }
     var dv = document.getElementById('view-day'); if (dv) dv.hidden = true;
+    var pv = document.getElementById('view-plan'); if (pv) pv.hidden = true;
     if (!R.locked && !$('#lock').hidden) $('#lock').hidden = true;
     if (parts[0] !== 'ward' && !$('#reader').hidden && !R.locked) closeReader();
     $('#view-dhikr').hidden = true;
