@@ -141,6 +141,7 @@ p{margin:0}
 .empty{text-align:center;color:var(--muted);font-size:13px;padding:26px 10px}
 
 /* ===== reader ===== */
+body:not(.reader-open) #reader{display:none !important} /* القارئ بيظهر بس لما يتفتح فعلاً */
 .reader{position:fixed;inset:0;z-index:60;background:radial-gradient(120% 90% at 50% 0%,#123F31 0%,#0B2B22 60%,#071F19 100%);display:flex;flex-direction:column;color:#F4EFE2}
 .reader-top{display:flex;align-items:center;gap:6px;padding:calc(4px + env(safe-area-inset-top,0px)) 8px 4px;min-height:42px}
 .reader-meta{flex:1;text-align:center;min-width:0;overflow:hidden}

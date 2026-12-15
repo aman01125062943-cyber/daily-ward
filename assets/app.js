@@ -691,6 +691,8 @@
     R.juz = juz; R.portion = portion; R.idx = 0; R.maxIdx = 0; R.qi = 0;
     R.day = wardDate || new Date(); startedOnce = false; wasPaused = false;
     var rd = $('#reader');
+    rd.style.pointerEvents = '';
+    document.body.classList.add('reader-open');
     rd.classList.toggle('immersive', !!settings.immersive);
     paintImmersiveBtn(!!settings.immersive);
     rd.hidden = false;
@@ -740,6 +742,7 @@
     silentStop();
     floatHide();
     $('#reader').hidden = true;
+    document.body.classList.remove('reader-open');
     document.body.style.overflow = '';
     renderHome();
   }
@@ -2373,6 +2376,20 @@
   function route() {
     var h = (location.hash || '#/home').split('?')[0];
     var parts = h.replace(/^#\/?/, '').split('/');
+    /* القارئ طبقة fixed بتغطي الشاشة — لازم تتقفل في أي شاشة تانية، وإلا بتبلع كل الدوسات */
+    if (parts[0] !== 'ward') {
+      var rd0 = document.getElementById('reader');
+      if (rd0) { rd0.hidden = true; rd0.style.pointerEvents = 'none'; document.body.style.overflow = ''; }
+      /* بعد ما كود الإقلاع يخلص: لو لسه على شاشة مش القارئ، اقفل طبقة القارئ نهائي */
+      setTimeout(function () {
+        var rd1 = document.getElementById('reader');
+        if (!rd1) return;
+        if ((location.hash || '').indexOf('#/ward') === 0) return;
+        rd1.hidden = true; rd1.style.pointerEvents = 'none';
+        document.body.classList.remove('reader-open');
+        document.body.style.overflow = '';
+      }, 0);
+    }
     if (parts[0] === 'ward' && parts[1]) {
       var pi = PRAYERS.map(function (p) { return p.key; }).indexOf(parts[1]);
       var d = parts[2] ? keyToDate(parts[2]) : new Date();
