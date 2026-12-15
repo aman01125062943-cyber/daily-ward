@@ -1011,6 +1011,18 @@
   var CLIP_RECITER = 'Minshawy_Murattal_128kbps'; /* نفس قارئ الورد (ayahUrl فوق) */
   /* ---------------- بطاقة الآية: صورة جاهزة للمشاركة ---------------- */
   var CARD = { key: null };
+  var CARD_URL = 'https://aman01125062943-cyber.github.io/daily-ward/';
+  var QR_PROMISE = null;
+  function qrImage() {
+    if (QR_PROMISE) return QR_PROMISE;
+    QR_PROMISE = new Promise(function (res) {
+      var i = new Image();
+      i.onload = function () { res(i); };
+      i.onerror = function () { res(null); };
+      i.src = 'img/qr-ward.png';
+    });
+    return QR_PROMISE;
+  }
 
   function wrapArabic(ctx, text, maxW) {
     var words = String(text).split(/\s+/), lines = [], line = '';
@@ -1029,19 +1041,22 @@
 
   function buildCard(key, theme) {
     var p = String(key).split(':');
-    return ayahTextOf(key).then(function (text) {
-      if (!text) throw new Error('no text');
-      return drawCard(text, p, theme);
+    return Promise.all([ayahTextOf(key), qrImage()]).then(function (res) {
+      if (!res[0]) throw new Error('no text');
+      return drawCard(res[0], p, theme, res[1]);
     });
   }
 
-  function drawCard(text, p, theme) {
+  function drawCard(text, p, theme, qrImg) {
     var dark = theme !== 'light';
     var W = 1080, H = 1350;
     var cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     var ctx = cv.getContext('2d');
     var fam = '"Scheherazade New", "Amiri Quran", serif';
+    var ink = dark ? '#F7F2E5' : '#1E2B26';
+    var gold = dark ? '#C8A55A' : '#8A6A2A';
+    var mute = dark ? 'rgba(247,242,229,.66)' : 'rgba(30,43,38,.66)';
     var ready = (document.fonts && document.fonts.load) ? document.fonts.load('400 60px "Scheherazade New"', 'بسم الله') : Promise.resolve();
     return ready.then(function () {
       /* خلفية */
@@ -1055,34 +1070,54 @@
       ctx.strokeRect(46, 46, W - 92, H - 92);
       /* ترويسة */
       ctx.textAlign = 'center';
-      ctx.fillStyle = dark ? '#C8A55A' : '#8A6A2A';
+      ctx.direction = 'rtl';
+      ctx.fillStyle = gold;
       ctx.font = '600 34px "Plex Arabic", system-ui, sans-serif';
-      ctx.fillText('الورد اليومي', W / 2, 132);
-      /* الآية */
-      var size = 62;
-      var lines;
+      ctx.fillText('الورد اليومي', W / 2, 130);
+      /* الآية — المساحة المتاحة فوق منطقة الـQR */
+      var bottomZone = 520;               /* ارتفاع QR + اللينك + التذييل */
+      var avail = H - 230 - bottomZone - 40;   /* من تحت الترويسة لحد فوق السورة (بفاصل يمنع التلاصق) */
+      var size = 62, lines;
       for (;;) {
         ctx.font = '400 ' + size + 'px ' + fam;
         lines = wrapArabic(ctx, text, W - 220);
-        if (lines.length * size * 1.62 <= H - 460 || size <= 34) break;
+        if (lines.length * size * 1.55 <= avail || size <= 32) break;
         size -= 4;
       }
-      ctx.fillStyle = dark ? '#F7F2E5' : '#1E2B26';
-      ctx.direction = 'rtl';
-      var lh = size * 1.62;
-      var startY = H / 2 - (lines.length - 1) * lh / 2 + 30;
+      ctx.fillStyle = ink;
+      var lh = size * 1.55;
+      var blockTop = 230;
+      var startY = blockTop + (avail - (lines.length - 1) * lh) / 2;
       lines.forEach(function (ln, i) { ctx.fillText(ln, W / 2, startY + i * lh); });
       /* السورة ورقم الآية */
+      var yLabel = H - bottomZone - 6;
       ctx.font = '600 36px "Plex Arabic", system-ui, sans-serif';
-      ctx.fillStyle = dark ? '#C8A55A' : '#8A6A2A';
-      ctx.fillText('سورة ' + suraName(+p[0]) + ' · آية ' + arNum(+p[1]), W / 2, H - 190);
+      ctx.fillStyle = gold;
+      ctx.fillText('سورة ' + suraName(+p[0]) + ' · آية ' + arNum(+p[1]), W / 2, yLabel);
+      /* الـQR على لوحة فاتحة — يبان مقروء في الثيمين */
+      var qs = 210, qx = (W - qs) / 2, qy = H - bottomZone + 34;
+      var pad = 14;
+      ctx.save();
+      ctx.fillStyle = '#FFFDF7';
+      var r = 18, x0 = qx - pad, y0 = qy - pad, w0 = qs + pad * 2, h0 = qs + pad * 2;
+      ctx.beginPath();
+      ctx.moveTo(x0 + r, y0); ctx.arcTo(x0 + w0, y0, x0 + w0, y0 + h0, r);
+      ctx.arcTo(x0 + w0, y0 + h0, x0, y0 + h0, r); ctx.arcTo(x0, y0 + h0, x0, y0, r);
+      ctx.arcTo(x0, y0, x0 + w0, y0, r); ctx.closePath(); ctx.fill();
+      if (qrImg) { try { ctx.drawImage(qrImg, qx, qy, qs, qs); } catch (e) {} }
+      ctx.restore();
+      /* اللينك المكتوب — احتياطي لو الـQR ما اتقراش */
+      ctx.font = '400 26px "Plex Arabic", system-ui, sans-serif';
+      ctx.fillStyle = mute;
+      ctx.fillText(CARD_URL.replace(/^https?:\/\//, ''), W / 2, qy + qs + 46);
       /* التذييل */
-      ctx.font = '400 28px "Plex Arabic", system-ui, sans-serif';
-      ctx.fillStyle = dark ? 'rgba(247,242,229,.62)' : 'rgba(30,43,38,.62)';
-      ctx.fillText('وردك من القرآن كل يوم — جزء مقسوم على الصلوات', W / 2, H - 118);
+      ctx.font = '400 26px "Plex Arabic", system-ui, sans-serif';
+      ctx.fillStyle = mute;
+      ctx.fillText('وردك من القرآن كل يوم — جزء مقسوم على الصلوات', W / 2, H - 74);
       return cv;
     });
   }
+
 
   function renderCardPreview() {
     var host = $('#cardPreview');
