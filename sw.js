@@ -1,5 +1,5 @@
 /* الورد اليومي — service worker (offline first) */
-var VERSION = 'ward-v2-19';
+var VERSION = 'ward-v2-23';
 var SHELL = VERSION + '-shell';
 var DATA = VERSION + '-data';
 var MEDIA = 'ward-media-v1';
@@ -28,6 +28,7 @@ var PRECACHE = [
   'fonts/Tajawal-Regular.ttf',
   'fonts/Tajawal-Bold.ttf',
   'data/ayah-juz.json',
+  'data/search-index.json',
   'clip/index.html',
   'clip/clip.css',
   'clip/clip.js',

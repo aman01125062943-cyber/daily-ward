@@ -1782,7 +1782,8 @@
     host.innerHTML =
       '<div class="day-wrap">' +
         '<div class="day-top"><div class="day-h">' + greg + (hij ? ' · ' + hij : '') + '</div>' +
-          '<button class="day-theme" type="button" data-theme-toggle aria-label="تبديل الوضع">\u{1F319}</button></div>' +
+          '<button class="day-theme" type="button" data-theme-toggle aria-label="تبديل الوضع">\u{1F319}</button>' +
+          '<a class="day-search" href="#/search" aria-label="بحث">\u{1F50D}</a></div>' +
         '<div class="day-j">الجزء ' + JUZ_NAMES[j - 1] + '</div>' +
         '<div class="day-btns">' +
           '<button id="dayListen" class="day-b" type="button">🔊 استمع للورد</button>' +
@@ -1819,6 +1820,16 @@
       });
       body.innerHTML = html || '<div class="day-load">النص مش متاح للجزء ده.</div>';
       restoreReadMode();
+      var sk = null;
+      try { sk = new URLSearchParams(location.search).get('a'); } catch (e) {}
+      if (sk) {
+        var target = document.querySelector('#view-day .day-ay[data-k="' + sk + '"]');
+        if (target) {
+          target.classList.add('flash');
+          try { target.scrollIntoView({ block: 'center' }); } catch (e) { target.scrollIntoView(); }
+          setTimeout(function () { target.classList.remove('flash'); }, 2200);
+        }
+      }
     }).catch(function () {
       var body = document.getElementById('dayBody');
       if (body) body.innerHTML = '<div class="day-load">النص مش متاح دلوقتي.</div>';
@@ -1890,6 +1901,114 @@
     });
   }
 
+  /* ---------------- البحث في الآيات والسور ---------------- */
+  var SEARCH = null;
+  var SEARCH_RE = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+  function normAr(x) {
+    var s = String(x).replace(SEARCH_RE, '');
+    s = s.replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627').replace(/\u0649/g, '\u064A')
+         .replace(/\u0626/g, '\u064A').replace(/\u0624/g, '\u0648').replace(/\u0629/g, '\u0647');
+    return s.replace(/\s+/g, ' ').trim();
+  }
+  function loadSearchIndex() {
+    if (SEARCH) return Promise.resolve(SEARCH);
+    return loadJSON('data/search-index.json').then(function (d) { SEARCH = d; return d; });
+  }
+  var JUZ_OF = null;
+  function juzOfAyah(k) {
+    if (!JUZ_OF) {
+      JUZ_OF = {};
+      var rank = function (key) { var p = String(key).split(':'); return (+p[0]) * 10000 + (+p[1]); };
+      INDEX.juzs.forEach(function (jz) {
+        var a = rank(jz.from), b = rank(jz.to);
+        for (var j = 1; j <= 114; j++) { /* حدود السور */ }
+        JUZ_OF[jz.j] = { a: a, b: b };
+      });
+    }
+    var p = String(k).split(':'); var v = (+p[0]) * 10000 + (+p[1]);
+    for (var j = 1; j <= 30; j++) { var r = JUZ_OF[j]; if (v >= r.a && v <= r.b) return j; }
+    return 1;
+  }
+
+  function openSearchView(q) {
+    var host = document.getElementById('view-search');
+    if (!host) {
+      host = document.createElement('section');
+      host.id = 'view-search'; host.className = 'view';
+      document.body.appendChild(host);
+    }
+    ['view-home', 'view-adhkar', 'view-stats', 'view-dhikr', 'view-day'].forEach(function (id) {
+      var el = document.getElementById(id); if (el) el.hidden = true;
+    });
+    host.hidden = false;
+    window.scrollTo(0, 0);
+    host.innerHTML = '<div class="search-wrap">' +
+      '<div class="search-box"><input id="searchInput" type="search" inputmode="search" autocomplete="off" placeholder="ابحث عن آية أو سورة…" aria-label="بحث"></div>' +
+      '<div id="searchResults" class="search-results"></div></div>';
+    var inp = document.getElementById('searchInput');
+    inp.value = q || '';
+    inp.addEventListener('input', function () {
+      clearTimeout(inp._t);
+      inp._t = setTimeout(function () { renderSearch(inp.value); }, 160);
+    });
+    renderSearch(inp.value);
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
+  }
+
+  function suraName(n) { var s2 = (INDEX.surahs[n - 1] || {}).name || String(n); return String(s2).replace(/^\s*\u0633\u064f\u0648\u0631\u064e\u0629\u064f\s*/,'').trim(); }
+  function searchDateForJuz(j) { return dayKeyOf(addDays(START_DAY, j - 1)); }
+
+  function renderSearch(q) {
+    var box = document.getElementById('searchResults');
+    if (!box) return;
+    var raw = String(q || '').trim();
+    if (raw.length < 2) { box.innerHTML = '<div class="search-hint">اكتب حرفين على الأقل — من غير تشكيل، البحث بيتجاهل الحركات.</div>'; return; }
+    var nq = normAr(raw);
+    var html = '';
+    /* السور */
+    var suras = [];
+    INDEX.surahs.forEach(function (s) {
+      if (normAr(suraName(s.n)).indexOf(nq) === 0) suras.push(s);
+    });
+    suras.slice(0, 5).forEach(function (s) {
+      var j = juzOfAyah(s.n + ':1');
+      var d = searchDateForJuz(j);
+      html += '<a class="sr go" href="?d=' + d + '#/day/' + d + '"><span class="sr-h">سورة ' + suraName(s.n) + ' · الجزء ' + JUZ_NAMES[j - 1] + '</span>' +
+        '<span class="sr-b">افتح السورة من أولها</span></a>';
+    });
+    box.innerHTML = html || '<div class="search-hint">بيدوّر…</div>';
+    loadSearchIndex().then(function (idx) {
+      var hits = [];
+      for (var i = 0; i < idx.text.length && hits.length < 60; i++) {
+        if (idx.text[i].indexOf(nq) !== -1) hits.push(idx.keys[i]);
+      }
+      var count = 0;
+      for (var t = 0; t < idx.text.length; t++) if (idx.text[t].indexOf(nq) !== -1) count++;
+      var juzs = {};
+      hits.forEach(function (k) { juzs[juzOfAyah(k)] = 1; });
+      return Promise.all(Object.keys(juzs).map(function (j) { return loadTanzil(+j).catch(function () { return null; }); }))
+        .then(function (maps) {
+          var all = {};
+          maps.forEach(function (m) { if (m) Object.keys(m).forEach(function (k) { all[k] = m[k]; }); });
+          var out = suras.length ? html : '';
+          out += '<div class="search-count">' + arNum(count) + ' آية فيها «' + raw + '»' + (count > hits.length ? ' — أول ' + arNum(hits.length) : '') + '</div>';
+          hits.forEach(function (k) {
+            var p = k.split(':');
+            var sn = suraName(+p[0]);
+            var j = juzOfAyah(k), d = searchDateForJuz(j);
+            out += '<a class="sr" href="?d=' + d + '#/day/' + d + '" data-k="' + k + '">' +
+              '<span class="sr-h">سورة ' + sn + ' · آية ' + arNum(+p[1]) + '</span>' +
+              '<span class="sr-b">' + (all[k] || '') + '</span></a>';
+          });
+          if (!hits.length) out += '<div class="search-hint">مفيش نتايج للكلمة دي.</div>';
+          box.innerHTML = out;
+          Array.prototype.forEach.call(box.querySelectorAll('.sr[data-k]'), function (a) {
+            a.onclick = function (ev) { ev.preventDefault(); var kk = a.getAttribute('data-k'); var p2 = kk.split(':'); var jj = juzOfAyah(kk); var dd = searchDateForJuz(jj); location.href = '?d=' + dd + '&a=' + encodeURIComponent(kk) + '#/day/' + dd; };
+          });
+        });
+    }).catch(function () { box.innerHTML = '<div class="search-hint">البحث مش متاح دلوقتي.</div>'; });
+  }
+
   function route() {
     var h = (location.hash || '#/home').split('?')[0];
     var parts = h.replace(/^#\/?/, '').split('/');
@@ -1906,6 +2025,7 @@
       }
     }
     if (parts[0] === 'plan') { openPlanView(); setNavActive('#/home'); return; }
+    if (parts[0] === 'search') { openSearchView(''); setNavActive('#/home'); return; }
     if (parts[0] === 'day' && parts[1]) {
       var dd = keyToDate(parts[1]);
       if (!isNaN(dd.getTime())) { openDayView(dd); setNavActive('#/home'); return; }

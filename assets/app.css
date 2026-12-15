@@ -526,6 +526,20 @@ html[data-theme="dark"] .speed-grid button.on{border-color:rgba(210,167,92,.75);
 .day-ay{display:block;margin:0 0 8px;padding:2px 5px;border-radius:10px;font-family:'Scheherazade New','Amiri Quran','Amiri',serif;font-size:22px;line-height:2.0;color:var(--ink);transition:background .2s ease,box-shadow .2s ease}
 .day-ay.playing{background:rgba(195,154,78,.22);box-shadow:0 0 0 3px rgba(195,154,78,.16)}
 
+/* ===== البحث ===== */
+.day-search{position:absolute;right:0;top:0;width:38px;height:38px;border-radius:50%;background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow);font-size:16px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
+.search-wrap{max-width:620px;margin:0 auto;padding:14px 10px calc(120px + var(--sab))}
+.search-box input{width:100%;padding:14px 16px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--paper);color:var(--ink);font-family:inherit;font-size:16px;box-shadow:var(--shadow)}
+.search-results{margin-top:14px}
+.search-count{font-size:13px;color:var(--muted);margin:4px 6px 10px}
+.search-hint{font-size:13.5px;color:var(--muted);padding:18px 8px;text-align:center;line-height:1.9}
+.sr{display:block;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;margin-bottom:10px;text-decoration:none;color:inherit;box-shadow:var(--shadow)}
+.sr-h{display:block;font-size:13px;font-weight:700;color:var(--green-3);margin-bottom:6px}
+.sr-b{display:block;font-family:'Scheherazade New','Amiri Quran',serif;font-size:19px;line-height:1.9;color:var(--ink)}
+.sr.go .sr-b{font-family:inherit;font-size:13.5px;color:var(--muted)}
+.day-ay.flash{background:rgba(195,154,78,.30);box-shadow:0 0 0 3px rgba(195,154,78,.22)}
+html[data-theme="dark"] .sr-h{color:#D2A75C}
+html[data-theme="dark"] .day-ay.flash{background:rgba(210,167,92,.24)}
 /* ===== الوضع الليلي: نص القرآن وشاشة القراءة ===== */
 html[data-theme="dark"] .day-h{color:#EBD3A2}
 html[data-theme="dark"] .day-b{background:#17594A;color:#F3E8D2}
