@@ -69,6 +69,21 @@
     var cb = $('#chkRemind'); if (cb) cb.checked = !!settings.remind;
   }
 
+  function paintContinueAndFavs() {
+    var card = $('#continueCard'), sub = $('#continueSub');
+    if (card && sub) {
+      var lp = settings.lastPos;
+      if (lp && lp.ayahKey) {
+        var a = String(lp.ayahKey).split(':');
+        sub.textContent = 'الجزء ' + arNum(lp.juz || juzOfAyah(lp.ayahKey)) + ' · صفحة ' + arNum(lp.page || pageOf(lp.ayahKey)) +
+          ' · سورة ' + suraName(+a[0]) + ' ' + arNum(+a[1]);
+        card.hidden = false;
+      } else { card.hidden = true; }
+    }
+    var fc = $('#favsCount');
+    if (fc) fc.textContent = arNum(FAVS.length);
+  }
+
   function notifySupported() { return typeof window !== 'undefined' && 'Notification' in window; }
 
   /** إشعار واحد في اليوم: لما يكون فات أول نصيب ومفيش قراءة النهاردة */
@@ -604,6 +619,7 @@
     else sub = 'كل الأنصبة مفتوحة';
     $('#heroSub').textContent = sub;
     paintStreak();
+    paintContinueAndFavs();
 
     var ringC = 2 * Math.PI * 18;
     $('#ringFg').style.strokeDasharray = ringC;
@@ -800,7 +816,60 @@
     if (wake.want) wakeAcquire();
   });
 
-  function openReader(juz, portion, wardDate) {
+  /* ---------------- المفضلة + آخر موضع (كله localStorage، بدون حساب) ---------------- */
+  var FAVS = readJSON('ward.favs.v1', []);
+  function saveFavs() { writeJSON('ward.favs.v1', FAVS); }
+  function currentAyahKey() { return (R.ayahs && R.ayahs[R.qi]) ? R.ayahs[R.qi] : null; }
+
+  function saveLastPos() {
+    if (R.autoEntry) return; /* الفتح التلقائي من لينك الورد مش بيتسجل كـ«آخر موضع» */
+    var k = currentAyahKey();
+    if (!k || !window.WardLogic) return;
+    var pg = R.pages && R.pages[R.idx];
+    settings.lastPos = window.WardLogic.posSave(settings.lastPos, {
+      ayahKey: k, juz: R.juz, portion: R.portion, page: pg ? pg.p : null,
+      dayKey: dayKeyOf(R.day || new Date())
+    });
+    saveSettings();
+  }
+
+  function paintFavBtn() {
+    var b = $('#btnFav');
+    if (!b) return;
+    var k = currentAyahKey();
+    var on = !!(k && window.WardLogic && window.WardLogic.favHas(FAVS, k));
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.setAttribute('aria-label', on ? 'شيل من المفضلة' : 'أضف للمفضلة');
+  }
+
+  function toggleFav() {
+    var k = currentAyahKey();
+    if (!k) { toast('افتح آية الأول'); return; }
+    if (!window.WardLogic) return;
+    var r = window.WardLogic.favToggle(FAVS, k, new Date().toISOString());
+    FAVS = r.list; saveFavs(); paintFavBtn();
+    toast(r.added ? 'اتحفظت في المفضلة ⭐' : 'اتشالت من المفضلة');
+  }
+
+  function portionOfAyah(key) {
+    var j = juzOfAyah(key);
+    var ps = (INDEX.juzs[j - 1] || {}).portions || [];
+    var rank = function (k) { var q = String(k).split(':'); return (+q[0]) * 1000 + (+q[1]); };
+    var v = rank(key);
+    for (var i = 0; i < ps.length; i++) if (v >= rank(ps[i].from) && v <= rank(ps[i].to)) return { juz: j, portion: i };
+    return { juz: j, portion: 0 };
+  }
+
+  function openAtAyah(key, page) {
+    if (!key) return;
+    var loc = portionOfAyah(key);
+    openReader(loc.juz, loc.portion, new Date(), { startPage: page || pageOf(key) });
+  }
+
+  function openReader(juz, portion, wardDate, opts) {
+    opts = opts || {};
+    R.autoEntry = !!opts.autoEntry;
     R.juz = juz; R.portion = portion; R.idx = 0; R.maxIdx = 0; R.qi = 0;
     R.day = wardDate || new Date(); startedOnce = false; wasPaused = false;
     var rd = $('#reader');
@@ -825,6 +894,7 @@
       return pages;
     }).then(function (pages) {
       var p = INDEX.juzs[juz - 1].portions[portion];
+      R.range = { from: p.from, to: p.to };
       R.pages = pages.filter(function (pg) { return pg.p >= p.p1 && pg.p <= p.p2; });
       R.ayahs = [];
       R.pages.forEach(function (pg) {
@@ -833,9 +903,15 @@
           l.tokens.forEach(function (t) { if (t.e && R.ayahs.indexOf(t.v) < 0) R.ayahs.push(t.v); });
         });
       });
+      if (opts.startPage) {
+        var si = -1;
+        for (var q = 0; q < R.pages.length; q++) if (R.pages[q].p === opts.startPage) { si = q; break; }
+        if (si > 0) { R.idx = si; R.maxIdx = Math.max(R.maxIdx || 0, si); }
+      }
       if (readMode() === 'follow') setFollowLayout(true);
-      else renderPage(0, 'next');
+      else renderPage('next');
       updateReaderChrome();
+      saveLastPos();
       if (settings.immersive) floatShow(3000);
       if (!settings.clipHint) {
         settings.clipHint = true; saveSettings();
@@ -860,6 +936,14 @@
     renderHome();
   }
 
+  /** حدود النصيب الحالي بالآيات — الصفحة الأخيرة في الجزء ممكن تحتوي آية من الجزء اللي بعده، فمش بنعرضها */
+  function inPortion(key) {
+    if (!R.range || !key) return true;
+    var rank = function (k) { var q = String(k).split(':'); return (+q[0]) * 1000 + (+q[1]); };
+    var v = rank(key);
+    return v >= rank(R.range.from) && v <= rank(R.range.to);
+  }
+
   function pageLinesHTML(pg) {
     var slots = {};
     pg.lines.forEach(function (l) {
@@ -873,11 +957,13 @@
         slots[l.ln] = '<div class="line banner"><span class="basmala">' + (INDEX.basmala || '') + '</span></div>';
       } else {
         var inner = '';
-        l.tokens.forEach(function (t) {
+        var keep = l.tokens.filter(function (t) { return inPortion(t.v); });
+        if (!keep.length) { slots[l.ln] = ''; return; }
+        keep.forEach(function (t) {
           if (t.e) inner += '<span class="end" data-a="' + t.v + '">' + t.t + '</span>';
           else inner += '<span class="w" data-a="' + t.v + '">' + t.t + '</span>';
         });
-        var nWords = l.tokens.filter(function (t) { return !t.e; }).length;
+        var nWords = keep.filter(function (t) { return !t.e; }).length;
         slots[l.ln] = '<div class="line' + (nWords <= 4 ? ' short' : '') + '">' + inner + '</div>';
       }
     });
@@ -1047,7 +1133,9 @@
     var next = R.idx + delta;
     if (next < 0 || next >= R.pages.length) return;
     R.idx = next;
+    R.autoEntry = false;
     renderPage(delta > 0 ? 'next' : 'prev', true);
+    saveLastPos(); paintFavBtn();
   }
 
   /* ---------------- صانع المقاطع (clip/) ---------------- */
@@ -2586,6 +2674,55 @@
     return 1;
   }
 
+  function openFavsView() {
+    var host = document.getElementById('view-favs');
+    if (!host) {
+      host = document.createElement('section');
+      host.id = 'view-favs'; host.className = 'view';
+      document.body.appendChild(host);
+    }
+    ['view-home', 'view-adhkar', 'view-stats', 'view-dhikr', 'view-day', 'view-search', 'view-khatma'].forEach(function (id) {
+      var el = document.getElementById(id); if (el) el.hidden = true;
+    });
+    host.hidden = false;
+    window.scrollTo(0, 0);
+    var rows = FAVS.map(function (f, i) {
+      var a = String(f.key).split(':');
+      return '<div class="fav-row" data-i="' + i + '">' +
+        '<button class="fav-open" data-key="' + f.key + '">' +
+          '<span class="fav-h">سورة ' + suraName(+a[0]) + ' · آية ' + arNum(+a[1]) + ' · الجزء ' + arNum(juzOfAyah(f.key)) + '</span>' +
+          '<span class="fav-b" data-text="' + f.key + '">…</span>' +
+        '</button>' +
+        '<button class="fav-del" data-del="' + f.key + '" aria-label="شيل من المفضلة">×</button>' +
+      '</div>';
+    }).join('');
+    host.innerHTML = '<div class="fav-wrap">' +
+      '<div class="fav-top"><a class="fav-back" href="#/home">→</a><h2 class="fav-t">⭐ المفضلة</h2><span class="fav-n">' + arNum(FAVS.length) + '</span></div>' +
+      (FAVS.length ? '<div class="fav-list">' + rows + '</div>' : '<div class="search-hint">مفيش آيات محفوظة لسه — افتح القارئ ودوس النجمة على أي آية.</div>') +
+      '</div>';
+    $$('.fav-open', host).forEach(function (b) {
+      b.onclick = function () { openAtAyah(b.getAttribute('data-key')); };
+    });
+    $$('.fav-del', host).forEach(function (b) {
+      b.onclick = function () {
+        var k = b.getAttribute('data-del');
+        FAVS = FAVS.filter(function (f) { return f.key !== k; });
+        saveFavs(); openFavsView();
+      };
+    });
+    /* نص الآية */
+    var juzs = {};
+    FAVS.forEach(function (f) { juzs[juzOfAyah(f.key)] = 1; });
+    Object.keys(juzs).forEach(function (j) {
+      loadTanzil(+j).then(function (map) {
+        FAVS.forEach(function (f) {
+          var el = host.querySelector('[data-text="' + f.key + '"]');
+          if (el && map[f.key]) el.textContent = String(map[f.key]).replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').slice(0, 90) + '…';
+        });
+      }).catch(function () {});
+    });
+  }
+
   function openSearchView(q) {
     var host = document.getElementById('view-search');
     if (!host) {
@@ -2682,6 +2819,7 @@
         document.body.style.overflow = '';
       }, 0);
     }
+    if (parts[0] === 'favs') { openFavsView(); return; }
     if (parts[0] === 'ward' && parts[1]) {
       var pi = PRAYERS.map(function (p) { return p.key; }).indexOf(parts[1]);
       var d = parts[2] ? keyToDate(parts[2]) : new Date();
@@ -2911,6 +3049,9 @@
     if (btnClip) btnClip.onclick = function () { openClip(); };
     var btnCard = $('#btnCard');
     if (btnCard) btnCard.onclick = function () { openCard(); };
+    var bfav = $('#btnFav'); if (bfav) bfav.onclick = toggleFav;
+    var cc = $('#continueCard'); if (cc) cc.onclick = function () { if (settings.lastPos) openAtAyah(settings.lastPos.ayahKey, settings.lastPos.page); };
+    var fc = $('#favsCard'); if (fc) fc.onclick = function () { location.hash = '#/favs'; };
     var bc = $('#btnCardClose'); if (bc) bc.onclick = function () { $('#cardSheet').hidden = true; };
     var bs = $('#btnCardShare'); if (bs) bs.onclick = shareCard;
     $$('#cardThemeSeg button').forEach(function (b) {
@@ -3148,7 +3289,7 @@
         for (var i = 0; i < 5; i++) if (portionUnlocked(i, w.times, w.date)) openIdx = i;
         idx = openIdx >= 0 ? openIdx : -1;
       }
-      if (idx >= 0) openReader(j, idx, w.date);
+      if (idx >= 0) openReader(j, idx, w.date, { autoEntry: true });
       else renderHome();
     }
   }
@@ -3204,6 +3345,10 @@
         window.__wardSetNow = function (m) { Prayer.nowMinutes = function () { return m; }; };
         window.__wardResetNotified = function () { settings.notified = { day: dayKeyOf(new Date()), ids: [] }; saveSettings(); };
         window.__wardNotified = function () { return settings.notified; };
+        window.__wardOpenAt = function (k, pg) { openAtAyah(k, pg); };
+        window.__wardJuzOf = function (k) { return juzOfAyah(k); };
+        window.__wardPortionOf = function (k) { return portionOfAyah(k); };
+        window.__wardReaderState = function () { return { idx: R.idx, juz: R.juz, portion: R.portion, pages: (R.pages || []).map(function (x) { return x.p; }), range: R.range }; };
       }
     }).catch(function (err) {
       console.error(err);
