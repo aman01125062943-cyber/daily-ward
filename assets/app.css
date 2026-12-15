@@ -184,7 +184,8 @@ body:not(.reader-open) #reader{display:none !important} /* القارئ بيظه
 .w.cur{background:transparent;box-shadow:none}
 /* باند الآية الحالية: طبقة خلف النص، ماسكة الآية من أولها لآخرها مع دايرة الرقم */
 .ayah-band-layer{position:absolute;inset:0;pointer-events:none;z-index:0}
-.ayah-band{position:absolute;border-radius:10px;background:rgba(27,74,56,.13);box-shadow:inset 0 0 0 1px rgba(27,74,56,.22)}
+.ayah-band-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ayah-band-path{fill:rgba(27,74,56,.18);stroke:rgba(27,74,56,.25);stroke-width:1}
 .lines{position:relative;z-index:1}
 .end{font-family:'Amiri',serif;color:#9A7A34;font-size:.62em;padding:0 .18em;border:1px solid rgba(195,154,78,.55);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;min-width:1.5em;height:1.5em;line-height:1;margin:0 .12em}
 .page-foot{display:flex;justify-content:center;padding-top:5px}
@@ -317,7 +318,7 @@ html[data-theme="dark"] .line.banner .basmala{color:#E7DCC2}
 html[data-theme="dark"] .end{color:#D2A75C;border-color:rgba(210,167,92,.5)}
 html[data-theme="dark"] .w.curAyah{background:transparent;color:inherit}
 html[data-theme="dark"] .w.cur{background:transparent;box-shadow:none}
-html[data-theme="dark"] .ayah-band{background:rgba(255,255,255,.15);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+html[data-theme="dark"] .ayah-band-path{fill:rgba(255,255,255,.18);stroke:rgba(255,255,255,.28)}
 html[data-theme="dark"] .reader{background:radial-gradient(120% 90% at 50% 0%,#0A1713 0%,#071009 60%,#040A07 100%)}
 
 /* ===== theme segmented mini + install card ===== */
