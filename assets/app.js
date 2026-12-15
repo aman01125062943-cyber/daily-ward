@@ -1414,9 +1414,14 @@
     return RECITERS[0];
   }
   /* الأوفلاين بينزل ٦٤kbps لو متاح، والبث على ١٢٨ */
+  function offlineFolder() {
+    /* لو المستخدم مختارش قارئ بنفسه: الأوفلاين الافتراضي الحصري ٦٤ (٣٥ ميجا للجزء بدل ٥٤) */
+    if (!settings.reciterPicked) return 'Husary_64kbps';
+    return reciterObj().folder64 || reciterFolder();
+  }
   function offlineUrl(k) {
     var p = k.split(':');
-    var f = reciterObj().folder64 || reciterFolder();
+    var f = offlineFolder();
     return 'https://everyayah.com/data/' + f + '/' + pad(p[0], 3) + pad(p[1], 3) + '.mp3';
   }
   function reciterFolder() {
@@ -3226,7 +3231,7 @@
           b.setAttribute('data-folder', r.folder);
           b.innerHTML = '<span>' + r.name + (r.folder64 ? '' : ' <small style="opacity:.6;font-size:11px">· أوفلاين ١٢٨ (أغلى في المساحة)</small>') + '</span><span class="tick">\u2713</span>';
           b.onclick = function () {
-            settings.reciter = r.folder; saveSettings();
+            settings.reciter = r.folder; settings.reciterPicked = true; saveSettings();
             var lbl = $('#playerReciter'); if (lbl) lbl.textContent = r.name;
             renderAudioSheet();
             if (R.playing) playCurrent();
@@ -3252,7 +3257,7 @@
         };
       });
       var sug = $('#dlSuggest');
-      if (sug) sug.hidden = !!reciterObj().folder64;
+      if (sug) sug.hidden = !(settings.reciterPicked && !reciterObj().folder64);
       var msg = $('#offlineMsg');
       if (msg) msg.textContent = navigator.onLine
         ? 'النت شغال — الصوت بيتحمّل عند الطلب آية آية، واللي اتسمع بيتخزن لوحده.'
@@ -3305,7 +3310,7 @@
       var urls = R.ayahs.map(offlineUrl);
       var conn = navigator.connection || {};
       var slow = conn.saveData || /(^|-)2g$|(^|-)3g$/.test(conn.effectiveType || '');
-      var estMB = Math.round(urls.length * (reciterObj().folder64 ? 0.28 : 0.45));
+      var estMB = Math.round(urls.length * (offlineFolder().indexOf('64') >= 0 ? 0.28 : 0.45));
       if (slow) {
         var okGo = window.confirm('ده هينزّل حوالي ' + arNum(estMB) + ' ميجا على بياناتك (' + (conn.effectiveType || 'شبكة بطيئة') + '). تكمل؟');
         if (!okGo) { toast('اتلغى التنزيل'); return; }
@@ -3359,7 +3364,7 @@
     var closeBtn = $('#audioClose'); if (closeBtn) closeBtn.onclick = function () { $('#audioSheet').hidden = true; };
     var sugBtn = $('#btnSuggest64');
     if (sugBtn) sugBtn.onclick = function () {
-      settings.reciter = 'Husary_128kbps'; saveSettings();
+      settings.reciter = 'Husary_128kbps'; settings.reciterPicked = true; saveSettings();
       var lbl = $('#playerReciter'); if (lbl) lbl.textContent = reciterName();
       renderAudioSheet(); storageNote('اتغير القارئ للحصري — أوفلاين ٦٤');
       toast('القارئ: الحصري');
