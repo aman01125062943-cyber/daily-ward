@@ -248,6 +248,9 @@
     <button class="rbtn" id="btnModes" aria-label="أوضاع القراءة">
       <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h10M4 12h14M4 17h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="18.5" cy="7" r="1.9" stroke="currentColor" stroke-width="1.5"/><circle cx="15.5" cy="17" r="1.9" stroke="currentColor" stroke-width="1.5"/></svg>
     </button>
+    <button class="rbtn" id="btnTrans" aria-label="الترجمة" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4.5 6.5h9M9 4.5v2M11.5 6.5c-.6 3.4-2.7 6.2-6 7.6M6.6 10.4c.9 2 2.6 3.6 4.9 4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M13.6 19.5l3.2-8 3.2 8M14.9 16.6h3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
     <button class="rbtn" id="btnLock" aria-label="وضع القفل">
       <svg viewBox="0 0 24 24" fill="none"><rect x="5.5" y="10.5" width="13" height="9" rx="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
     </button>
@@ -258,6 +261,12 @@
   <div class="reader-progress"><div id="readerBar"></div></div>
   <div class="mushaf-wrap" id="mushafWrap">
     <div class="mushaf-stage" id="mushafStage"></div>
+  </div>
+  <div class="trans-panel" id="transPanel" hidden>
+    <p class="tr-text" id="trText">—</p>
+    <button class="tr-fn-toggle" id="trFnToggle" hidden>الحواشي</button>
+    <p class="tr-fn" id="trFn" hidden></p>
+    <p class="tr-src" id="trSrc">الترجمة: Rowwad Translation Center · QuranEnc.com</p>
   </div>
   <div class="reader-bottom">
     <button class="icon-btn light" id="btnPrevPage" aria-label="الصفحة السابقة">
@@ -453,7 +462,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="assets/prayer.js?v=111"></script>
 <script src="assets/ward-logic.js?v=111"></script>
-<script src="assets/app.js?v=115"></script>
+<script src="assets/app.js?v=116"></script>
 <script src="assets/analytics.js?v=2" defer></script>
 <script>window.APP_ANALYTICS={app:"ward",url:"https://shmxwqxejeuyitvfuoie.supabase.co",key:"sb_publishable_-yzynuWK0hpFarHsn02IjA_tfyJABJf"};</script>
 <script src="assets/analytics-sessions.js?v=5" defer></script>

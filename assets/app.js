@@ -12,7 +12,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null, cardTheme: 'dark', notified: null, lastPos: null, reciter: 'Minshawy_Murattal_128kbps', playRate: 1, repeat: 1 }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null, cardTheme: 'dark', notified: null, lastPos: null, reciter: 'Minshawy_Murattal_128kbps', playRate: 1, repeat: 1, translate: false }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -1485,12 +1485,50 @@
     playCurrent();
   }
 
+  /* ---------------- الترجمة (QuranEnc · Rowwad) ---------------- */
+  var TR_SHOW = null, TR_CACHE = {}, TR_BASE = 'https://quranenc.com/api/v1/translation/aya/english_rwwad/';
+  function trKey(k) { return String(k); }
+  function renderTranslation(k) {
+    TR_SHOW = k;
+    var panel = $('#transPanel');
+    if (!panel) return;
+    if (!settings.translate) { panel.hidden = true; return; }
+    panel.hidden = false;
+    var txt = $('#trText'), fn = $('#trFn'), tg = $('#trFnToggle');
+    var hit = TR_CACHE[trKey(k)];
+    if (hit) {
+      txt.textContent = hit.translation;
+      var f = (hit.footnotes || '').trim();
+      fn.textContent = f;
+      fn.hidden = true;
+      tg.hidden = !f;
+      tg.textContent = 'الحواشي';
+      return;
+    }
+    txt.textContent = '…';
+    fn.hidden = true; tg.hidden = true;
+    var p = String(k).split(':');
+    fetch(TR_BASE + p[0] + '/' + p[1]).then(function (r) { return r.json(); }).then(function (j) {
+      var res = (j && j.result) || {};
+      TR_CACHE[trKey(k)] = { translation: res.translation || '', footnotes: res.footnotes || '' };
+      if (trKey(k) === trKey(TR_SHOW)) renderTranslation(k);
+    }).catch(function () { txt.textContent = 'الترجمة مش متاحة دلوقتي — محتاجة نت.'; });
+  }
+  function toggleTranslate() {
+    settings.translate = !settings.translate;
+    saveSettings();
+    var b = $('#btnTrans'); if (b) b.setAttribute('aria-pressed', settings.translate ? 'true' : 'false');
+    var k = R.ayahs && R.ayahs[R.qi];
+    if (settings.translate && k) renderTranslation(k);
+    else { var p = $('#transPanel'); if (p) p.hidden = true; }
+  }
   function highlightCurrent() {
     var k = R.ayahs[R.qi];
     $$('.w.cur, .end.cur').forEach(function (e) { e.classList.remove('cur'); });
     paintAyah(k);
     if (!k) return;
     $('#playerAyah').textContent = 'آية ' + arNum(+k.split(':')[1]);
+    if (settings.translate) renderTranslation(k);
     /* jump to the page that holds this ayah */
     if (readMode() === 'follow') { buildPlan(k); paintWord(0); return; }
     for (var i = 0; i < R.pages.length; i++) {
@@ -2811,6 +2849,32 @@
     return 1;
   }
 
+  /* ---------------- المصادر والتراخيص ---------------- */
+  function openSourcesView() {
+    var host = document.getElementById('view-sources');
+    if (!host) {
+      host = document.createElement('section');
+      host.id = 'view-sources'; host.className = 'view';
+      document.body.appendChild(host);
+    }
+    ['view-home','view-adhkar','view-adhkar-day','view-stats','view-dhikr','view-day','view-plan','view-favs','view-search','view-khatma'].forEach(function (id) {
+      var el = document.getElementById(id); if (el) el.hidden = true;
+    });
+    host.hidden = false;
+    window.scrollTo(0, 0);
+    host.innerHTML = '<div class="src-wrap">' +
+      '<h2>المصادر والتراخيص</h2>' +
+      '<div class="src-item"><h3>نص القرآن الكريم</h3>' +
+        '<p>Tanzil Quran Text — Copyright (C) 2007–2021 Tanzil Project · رخصة CC BY 3.0.</p>' +
+        '<p>مسموح بالنسخ الحرفي، وممنوع أي تعديل، مع الإسناد والربط بـ<a href="https://tanzil.net" target="_blank" rel="noopener">tanzil.net</a>.</p></div>' +
+      '<div class="src-item"><h3>الترجمة الإنجليزية</h3>' +
+        '<p>English Translation — Rowwad Translation Center (إصدار 1.0.22)، منشورة على <a href="https://quranenc.com" target="_blank" rel="noopener">QuranEnc.com</a>.</p>' +
+        '<p>إعادة النشر مسموحة بشرط: عدم أي تعديل أو إضافة أو حذف، وذكر الناشر والمصدر بوضوح.</p></div>' +
+      '<div class="src-item"><h3>التلاوات الصوتية</h3>' +
+        '<p>ملفات الآيات من <a href="https://everyayah.com" target="_blank" rel="noopener">everyayah.com</a> — المنشاوي · الحصري · عبد الباسط · المعيقلي · السديس.</p></div>' +
+      '<p class="foot-note">التطبيق مجاني بدون إعلانات، والنص والترجمة معروضان زي ما هما من المصدر.</p>' +
+      '</div>';
+  }
   function openFavsView() {
     var host = document.getElementById('view-favs');
     if (!host) {
@@ -2956,6 +3020,7 @@
         document.body.style.overflow = '';
       }, 0);
     }
+    if (parts[0] === 'sources') { openSourcesView(); setNavActive('#/home'); return; }
     if (parts[0] === 'adhkar-day') { openAdhkarDay(parts[1] || ''); setNavActive('#/adhkar'); return; }
     if (parts[0] === 'favs') { openFavsView(); return; }
     if (parts[0] === 'ward' && parts[1]) {
@@ -3361,6 +3426,13 @@
     window.__wardSetAudioCap = function (mb) { settings.audioCapMB = +mb; storageNote(); return settings.audioCapMB; };
     window.__wardAudioIdx = function () { return audioIdx(); };
     window.__wardDownloadJuz = function (k) { return downloadJuz(k); };
+    var trBtn = $('#btnTrans');
+    if (trBtn) { trBtn.setAttribute('aria-pressed', settings.translate ? 'true' : 'false'); trBtn.onclick = toggleTranslate; }
+    var srcEl = $('#trSrc');
+    if (srcEl) { srcEl.style.cursor = 'pointer'; srcEl.onclick = function () { location.hash = '#/sources'; }; }
+    var fnT = $('#trFnToggle');
+    if (fnT) fnT.onclick = function () { var f = $('#trFn'); if (!f) return; f.hidden = !f.hidden; fnT.textContent = f.hidden ? 'الحواشي' : 'اقفل الحواشي'; };
+    window.__wardTrans = function (key) { settings.translate = true; return new Promise(function (res) { renderTranslation(key); setTimeout(function () { res({ text: ($('#trText')||{}).textContent, fn: ($('#trFn')||{}).textContent, src: ($('#trSrc')||{}).textContent }); }, 1200); }); };
     var closeBtn = $('#audioClose'); if (closeBtn) closeBtn.onclick = function () { $('#audioSheet').hidden = true; };
     var sugBtn = $('#btnSuggest64');
     if (sugBtn) sugBtn.onclick = function () {
