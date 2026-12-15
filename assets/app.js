@@ -1939,6 +1939,10 @@
         items.forEach(function (it) { host.appendChild(dhikrButton(it, d)); });
       }
       $('#adhkarSub').textContent = 'النهاردة: ' + arNum(total) + ' ذكر';
+      loadAdhkarDay().then(function (dd) {
+        var ts = $('#adhDayTeaserSub');
+        if (ts && dd && dd.sets) ts.textContent = 'الصباح ' + arNum((dd.sets.morning || []).length) + ' ذكر · المساء ' + arNum((dd.sets.evening || []).length) + ' ذكر';
+      }).catch(function () {});
     }).catch(function () { toast('تعذّر تحميل الأذكار، جرّب تاني'); });
   }
 
