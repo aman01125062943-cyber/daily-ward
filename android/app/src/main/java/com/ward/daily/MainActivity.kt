@@ -28,6 +28,12 @@ class MainActivity : AppCompatActivity() {
             databaseEnabled = true
             mediaPlaybackRequiresUserGesture = false
             cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+            allowFileAccess = true
+            allowContentAccess = true
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = true
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = true
         }
         web.webViewClient = WebViewClient()
         web.addJavascriptInterface(Bridge(), "AndroidBridge")
@@ -38,7 +44,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun open(intent: Intent?) {
         val incoming = intent?.dataString
-        val url = if (incoming != null && incoming.startsWith(BASE)) incoming else BASE
+        val st = intent?.getStringExtra("state") ?: incoming?.let { u -> Regex("[?&]state=([a-z]+)").find(u)?.groupValues?.get(1) } ?: ""
+        val base = BASE
+        val extra = when (st) {
+            "dark" -> "?theme=dark"
+            "light" -> "?theme=light"
+            "read" -> "?read=1"
+            "search" -> "#/search"
+            else -> ""
+        }
+        val url = when {
+            base.startsWith("http") && incoming != null && incoming.startsWith(base) -> incoming
+            else -> base + extra
+        }
         web.loadUrl(url)
     }
 
@@ -69,6 +87,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         /** الجذر بيرجّع نسخة قديمة من الكاش — لازم index.html بالاسم. */
-        const val BASE = "https://aman01125062943-cyber.github.io/daily-ward/index.html"
+        const val BASE = "file:///android_asset/index.html"
     }
 }

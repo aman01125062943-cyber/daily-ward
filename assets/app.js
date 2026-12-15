@@ -36,8 +36,11 @@
   function dayKeyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2); }
   function keyToDate(k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 
+  function urlParam(n) { try { return new URLSearchParams(location.search).get(n); } catch (e) { return null; } }
+
   function applyTheme() {
-    var t = settings.theme || 'light'; /* الافتراضي فاتح — الليلي المستخدم بيختاره */
+    var ov = urlParam('theme');
+    var t = (ov === 'dark' || ov === 'light') ? ov : (settings.theme || 'light'); /* الافتراضي فاتح — الليلي المستخدم بيختاره */
     var dark = t === 'dark' || (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     var im = document.getElementById('icoMoon'), is2 = document.getElementById('icoSun');
@@ -235,11 +238,38 @@
       var a = Math.floor(i * n / 5), b = Math.max(a, Math.floor((i + 1) * n / 5) - 1);
       out.push({
         prayer: (PRAYERS[i] || {}).key || ('p' + i), from: list[a], to: list[b],
-        p1: pg1 + Math.round(i * (pg2 - pg1) / 5),
-        p2: pg1 + Math.round((i + 1) * (pg2 - pg1) / 5)
+        p1: pageOf(list[a]), p2: pageOf(list[b])
       });
     }
     return out;
+  }
+
+  var PAGE_MAP = null;
+  function loadPageMap() {
+    return loadJSON('data/ayah-page.json').then(function (m) { PAGE_MAP = m; }).catch(function () {});
+  }
+  function pageOf(k) {
+    if (PAGE_MAP && PAGE_MAP[k]) return PAGE_MAP[k];
+    var j = juzOfAyah(k), jz = INDEX.juzs[j - 1];
+    return k === jz.from ? jz.p1 : jz.p2;
+  }
+
+  /** مصدر واحد للحقيقة: نصيب اليوم بالكامل (آية البداية والنهاية)، وكل حاجة تتولّد منه */
+  function dayRange(date) {
+    var sp = daySpan(date);
+    var a = sp.ayahFrom.split(':'), b = sp.ayahTo.split(':');
+    return {
+      sp: sp,
+      ayahFrom: sp.ayahFrom, ayahTo: sp.ayahTo,
+      juzFrom: sp.from, juzTo: sp.to,
+      pageFrom: pageOf(sp.ayahFrom), pageTo: pageOf(sp.ayahTo),
+      surahFrom: { n: +a[0], a: +a[1] }, surahTo: { n: +b[0], a: +b[1] },
+      ayahs: ayahList(sp.ayahFrom, sp.ayahTo).length
+    };
+  }
+
+  function rangeLabel(r) {
+    return 'سورة ' + suraName(r.surahFrom.n) + ' ' + arNum(r.surahFrom.a) + ' – سورة ' + suraName(r.surahTo.n) + ' ' + arNum(r.surahTo.a);
   }
 
   function dayLabel(sp) {
@@ -276,7 +306,8 @@
         '<div class="kc-main">حدد مدة تختم فيها القرآن، والتطبيق يوزّع الأجزاء عليك كل يوم.</div>';
     } else {
       card.innerHTML = '<div class="kc-top"><span class="kc-t">خطة الختم · ' + arNum(st.days) + ' يوم</span><a class="kc-edit" href="#/khatma">تغيير</a></div>' +
-        '<div class="kc-main">النهاردة (' + arNum(st.dayNo) + '/' + arNum(st.days) + '): <b>' + khatmaLabel(st) + '</b></div>' +
+        '<div class="kc-main">النهاردة (' + arNum(st.dayNo) + '/' + arNum(st.days) + '): <b>' + khatmaLabel(st) + '</b>' +
+          (function () { var dr = dayRange(new Date()); return ' · ' + arNum(dr.ayahs) + ' آية · صفحة ' + arNum(dr.pageFrom) + '–' + arNum(dr.pageTo); })() + '</div>' +
         '<div class="kc-bar"><i style="width:' + Math.max(2, st.percent) + '%"></i></div>' +
         '<div class="kc-foot">خلصت ' + arNum(st.percent) + '٪ · فاضل ' + arNum(st.remainingDays) + ' يوم · ' + arNum(st.khatmas) + ' ختمة كاملة</div>';
     }
@@ -370,7 +401,8 @@
     if (doneCount === 5) sub = 'تمّ الجزء ' + JUZ_NAMES[cycleJuz - 1] + ' كامل. تقبّل الله.';
     else if (nx >= 0) {
       var pp = dayPortions(w.date)[nx];
-      sub = 'نصيب ' + PRAYERS[nx].label + ' · ' + ayahRangeLabel(pp.from, pp.to) + ' · صفحة ' + arNum(pp.p1) + ' إلى ' + arNum(pp.p2);
+      var dr = dayRange(w.date);
+      sub = dayLabel(dr.sp) + ' · ' + arNum(dr.ayahs) + ' آية · صفحة ' + arNum(dr.pageFrom) + '–' + arNum(dr.pageTo) + ' · ' + rangeLabel(dr);
     }
     else if (lockedIdx >= 0) sub = 'نصيب ' + PRAYERS[lockedIdx].label + ' هيفتح ' + fmtT(w.times[PRAYERS[lockedIdx].key]);
     else sub = 'كل الأنصبة مفتوحة';
@@ -1986,6 +2018,7 @@
       restoreReadMode();
       var sk = null;
       try { sk = new URLSearchParams(location.search).get('a'); } catch (e) {}
+      if (urlParam('read') === '1' && !document.getElementById('readMode')) openReadMode();
       if (sk) {
         var target = document.querySelector('#view-day .day-ay[data-k="' + sk + '"]');
         if (target) {
@@ -2305,6 +2338,7 @@
       if (nav) { location.hash = nav.getAttribute('data-nav'); }
     });
     applyTheme();
+    loadPageMap().then(function () { try { renderHome(); } catch (e) {} });
     if (window.matchMedia) {
       var mq = window.matchMedia('(prefers-color-scheme: dark)');
       if (mq.addEventListener) mq.addEventListener('change', applyTheme);
