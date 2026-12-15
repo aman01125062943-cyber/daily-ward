@@ -57,7 +57,8 @@
   function notifText(id, info) {
     info = info || {};
     if (id === 'night') {
-      return {
+    
+  return {
         title: 'فاضل نصيب النهاردة',
         body: info.left ? ('لسه فاضل نصيب ' + info.left + ' — اقرأه قبل نص الليل.') : 'لسه فاضل نصيب — اقرأه قبل نص الليل.'
       };
@@ -119,11 +120,33 @@
   /** هل الموضع المحفوظ يستاهل زرار «كمّل»؟ لازم يكون فيه آية، ومش نفس أول آية في نصيب النهاردة */
   function posWorthShowing(pos) { return !!(pos && pos.ayahKey); }
 
+
+  /* ---------------- إدارة كاش الصوت ----------------
+     entries: [{key, bytes, at}] — بنمسح الأقدم (LRU) لحد ما المساحة تدخل تحت السقف. */
+  function sumBytes(entries) {
+    var s = 0;
+    (entries || []).forEach(function (e) { s += (+e.bytes || 0); });
+    return s;
+  }
+  function evictPlan(entries, capBytes, addBytes) {
+    var list = (entries || []).slice().sort(function (a, b) { return (+a.at || 0) - (+b.at || 0); });
+    var total = sumBytes(list) + (+addBytes || 0);
+    var out = [];
+    while (total > capBytes && list.length) {
+      var e = list.shift();
+      out.push(e.key);
+      total -= (+e.bytes || 0);
+    }
+    return out;
+  }
+
   return {
     PRAYER_KEYS: PRAYER_KEYS,
     dueNotifs: dueNotifs,
     capDue: capDue,
     notifText: notifText,
+    sumBytes: sumBytes,
+    evictPlan: evictPlan,
     favHas: favHas,
     favToggle: favToggle,
     posSave: posSave,

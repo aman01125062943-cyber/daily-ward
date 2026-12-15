@@ -1402,12 +1402,23 @@
   var audioRetry = {};
 
   var RECITERS = [
-    { name: 'المنشاوي', folder: 'Minshawy_Murattal_128kbps' },
-    { name: 'محمود خليل الحصري', folder: 'Husary_128kbps' },
-    { name: 'عبد الباسط عبد الصمد', folder: 'Abdul_Basit_Murattal_192kbps' },
-    { name: 'ماهر المعيقلي', folder: 'MaherAlMuaiqly128kbps' },
-    { name: 'عبد الرحمن السديس', folder: 'Abdurrahmaan_As-Sudais_192kbps' }
+    { name: 'المنشاوي', folder: 'Minshawy_Murattal_128kbps', folder64: null },
+    { name: 'محمود خليل الحصري', folder: 'Husary_128kbps', folder64: 'Husary_64kbps' },
+    { name: 'عبد الباسط عبد الصمد', folder: 'Abdul_Basit_Murattal_192kbps', folder64: 'Abdul_Basit_Murattal_64kbps' },
+    { name: 'ماهر المعيقلي', folder: 'MaherAlMuaiqly128kbps', folder64: 'Maher_AlMuaiqly_64kbps' },
+    { name: 'عبد الرحمن السديس', folder: 'Abdurrahmaan_As-Sudais_192kbps', folder64: 'Abdurrahmaan_As-Sudais_64kbps' }
   ];
+  function reciterObj() {
+    var f = reciterFolder();
+    for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i].folder === f) return RECITERS[i];
+    return RECITERS[0];
+  }
+  /* الأوفلاين بينزل ٦٤kbps لو متاح، والبث على ١٢٨ */
+  function offlineUrl(k) {
+    var p = k.split(':');
+    var f = reciterObj().folder64 || reciterFolder();
+    return 'https://everyayah.com/data/' + f + '/' + pad(p[0], 3) + pad(p[1], 3) + '.mp3';
+  }
   function reciterFolder() {
     var f = settings.reciter;
     for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i].folder === f) return f;
@@ -3213,7 +3224,7 @@
           var b = document.createElement('button');
           b.className = 'opt-row' + (r.folder === reciterFolder() ? ' on' : '');
           b.setAttribute('data-folder', r.folder);
-          b.innerHTML = '<span>' + r.name + '</span><span class="tick">\u2713</span>';
+          b.innerHTML = '<span>' + r.name + (r.folder64 ? '' : ' <small style="opacity:.6;font-size:11px">· أوفلاين ١٢٨ (أغلى في المساحة)</small>') + '</span><span class="tick">\u2713</span>';
           b.onclick = function () {
             settings.reciter = r.folder; saveSettings();
             var lbl = $('#playerReciter'); if (lbl) lbl.textContent = r.name;
@@ -3245,39 +3256,92 @@
         ? 'النت شغال — الصوت بيتحمّل عند الطلب آية آية، واللي اتسمع بيتخزن لوحده.'
         : 'النت مقطوع — الصوت متاح أوفلاين للآيات اللي اتخزنت بس. نزّل الجزء وانت على النت.';
     }
-    function storageNote() {
+    var AUDIO_IDX_KEY = 'ward.audioIdx.v1';
+    function audioIdx() { return readJSON(AUDIO_IDX_KEY, {}) || {}; }
+    function saveAudioIdx(ix) { writeJSON(AUDIO_IDX_KEY, ix); }
+    function audioCapMB() { return +settings.audioCapMB || 200; }
+    function idxMB(ix) { return (window.WardLogic ? WardLogic.sumBytes(Object.keys(ix).map(function (k) { return ix[k]; })) : 0) / 1048576; }
+    function mediaCaches() {
+      return caches.keys().then(function (ks) {
+        return Promise.all(ks.filter(function (k) { return /-media$/.test(k); }).map(function (k) { return caches.open(k); }));
+      });
+    }
+    function deleteUrls(urls) {
+      return mediaCaches().then(function (cs) {
+        return Promise.all(urls.map(function (u) {
+          return Promise.all(cs.map(function (c) { return c.delete(u); }));
+        }));
+      });
+    }
+    function storageNote(extra) {
       var el = $('#dlNote');
-      if (!el || !navigator.storage || !navigator.storage.estimate) return;
-      navigator.storage.estimate().then(function (e) {
-        el.textContent = 'المستخدم من التخزين: ' + arNum(((e.usage || 0) / 1048576).toFixed(1)) + ' ميجا';
-      }).catch(function () {});
+      if (!el) return;
+      var ix = audioIdx();
+      el.textContent = (extra ? extra + ' · ' : '') + 'التخزين: ' + arNum(idxMB(ix).toFixed(1)) + ' من ' + arNum(audioCapMB()) + ' ميجا';
     }
     function openAudioSheet() {
       renderAudioSheet();
       var sh = $('#audioSheet'); if (sh) sh.hidden = false;
       storageNote();
     }
-    function downloadJuz() {
+    function clearAudio() {
+      var ix = audioIdx();
+      caches.keys().then(function (ks) {
+        return Promise.all(ks.filter(function (k) { return /-media$/.test(k); }).map(function (k) { return caches.delete(k); }));
+      }).then(function () {
+        saveAudioIdx({});
+        if ($('#dlBar')) $('#dlBar').style.width = '0%';
+        storageNote('اتمسح الصوت المحمّل كله');
+        toast('اتمسح الصوت المحمّل');
+      });
+    }
+    function downloadJuz(forceKey) {
       if (!R.ayahs || !R.ayahs.length) { toast('افتح نصيب الأول'); return; }
       if (!navigator.onLine) { toast('محتاج نت عشان التنزيل'); return; }
-      var btn = $('#btnDlJuz'), bar = $('#dlBar'), note = $('#dlNote');
-      if (btn.disabled) return;
-      var i = 0, ok = 0, fail = 0;
+      var btn = $('#btnDlJuz'), bar = $('#dlBar');
+      if (btn && btn.disabled) return;
+      var urls = R.ayahs.map(offlineUrl);
+      var conn = navigator.connection || {};
+      var slow = conn.saveData || /(^|-)2g$|(^|-)3g$/.test(conn.effectiveType || '');
+      var estMB = Math.round(urls.length * (reciterObj().folder64 ? 0.28 : 0.45));
+      if (slow) {
+        var okGo = window.confirm('ده هينزّل حوالي ' + arNum(estMB) + ' ميجا على بياناتك (' + (conn.effectiveType || 'شبكة بطيئة') + '). تكمل؟');
+        if (!okGo) { toast('اتلغى التنزيل'); return; }
+      }
+      var i = 0, ok = 0, fail = 0, bytes = 0;
       btn.disabled = true;
       function step() {
-        if (i >= R.ayahs.length) {
-          btn.disabled = false;
-          note.textContent = 'خلص: ' + arNum(ok) + ' آية اتخزنت' + (fail ? ' · ' + arNum(fail) + ' فشلت' : '');
-          storageNote();
+        if (i >= urls.length) {
+          var ix = audioIdx();
+          var key = forceKey || ('j' + (R.juz || juzForDate(activeWard().date)));
+          ix[key] = { at: Date.now(), bytes: bytes, urls: urls };
+          var plan = WardLogic.evictPlan(Object.keys(ix).map(function (k) { return { key: k, bytes: ix[k].bytes, at: ix[k].at }; }), audioCapMB() * 1048576, 0);
+          var gone = plan.filter(function (k) { return k !== key; });
+          var chain = Promise.resolve();
+          gone.forEach(function (k) {
+            var rec = ix[k];
+            chain = chain.then(function () { return rec ? deleteUrls(rec.urls || []) : null; });
+            delete ix[k];
+          });
+          chain.then(function () {
+            saveAudioIdx(ix);
+            btn.disabled = false;
+            if (bar) bar.style.width = '100%';
+            var over = (bytes / 1048576) > audioCapMB();
+            var msg = 'خلص: ' + arNum(ok) + ' آية · ' + arNum((bytes / 1048576).toFixed(1)) + ' ميجا' + (fail ? ' · ' + arNum(fail) + ' فشلت' : '') + (gone.length ? ' · اتمسح ' + arNum(gone.length) + ' جزء قديم' : '') + (over ? ' · الجزء ده لوحده أكبر من السقف' : '');
+            storageNote(msg);
+          });
           return;
         }
-        var url = ayahUrl(R.ayahs[i]);
+        var url = urls[i];
         fetch(url).then(function (r) {
-          if (r.ok) ok++; else fail++;
+          if (r.ok) { ok++; var cl = +r.headers.get('content-length'); if (cl > 0) bytes += cl; }
+          else fail++;
         }).catch(function () { fail++; }).then(function () {
           i++;
-          if (bar) bar.style.width = Math.round(i / R.ayahs.length * 100) + '%';
-          if (note) note.textContent = 'بيحمّل ' + arNum(i) + ' من ' + arNum(R.ayahs.length);
+          if (bar) bar.style.width = Math.round(i / urls.length * 100) + '%';
+          var note = $('#dlNote');
+          if (note) note.textContent = 'بيحمّل ' + arNum(i) + ' من ' + arNum(urls.length);
           step();
         });
       }
@@ -3286,6 +3350,10 @@
     var prEl = $('#playerReciter');
     if (prEl) { prEl.textContent = reciterName(); prEl.style.cursor = 'pointer'; prEl.onclick = openAudioSheet; }
     var dlBtn = $('#btnDlJuz'); if (dlBtn) dlBtn.onclick = downloadJuz;
+    var clrBtn = $('#btnClearAudio'); if (clrBtn) clrBtn.onclick = clearAudio;
+    window.__wardSetAudioCap = function (mb) { settings.audioCapMB = +mb; storageNote(); return settings.audioCapMB; };
+    window.__wardAudioIdx = function () { return audioIdx(); };
+    window.__wardDownloadJuz = function (k) { return downloadJuz(k); };
     var doneBtn = $('#audioDone'); if (doneBtn) doneBtn.onclick = function () { $('#audioSheet').hidden = true; };
     var shEl = $('#audioSheet'); if (shEl) shEl.onclick = function (e) { if (e.target === shEl) shEl.hidden = true; };
 
