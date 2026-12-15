@@ -395,6 +395,13 @@
     };
   }
 
+  /** نطاق مختصر: «النساء ٢٤–١٤٧» لو نفس السورة، وإلا «النساء ٢٤ – المائدة ٨١» */
+  function compactRangeLabel(r) {
+    var a = r.surahFrom, b = r.surahTo;
+    if (a.n === b.n) return suraName(a.n) + ' ' + arNum(a.a) + '–' + arNum(b.a);
+    return suraName(a.n) + ' ' + arNum(a.a) + ' – ' + suraName(b.n) + ' ' + arNum(b.a);
+  }
+
   function rangeLabel(r) {
     return 'سورة ' + suraName(r.surahFrom.n) + ' ' + arNum(r.surahFrom.a) + ' – سورة ' + suraName(r.surahTo.n) + ' ' + arNum(r.surahTo.a);
   }
@@ -613,7 +620,7 @@
     else if (nx >= 0) {
       var pp = dayPortions(w.date)[nx];
       var dr = dayRange(w.date);
-      sub = dayLabel(dr.sp) + ' · ' + arNum(dr.ayahs) + ' آية · صفحة ' + pageRangeLabel(dr.ayahFrom, dr.ayahTo) + ' · ' + rangeLabel(dr);
+      sub = dayLabel(dr.sp) + ' · ' + arNum(dr.ayahs) + ' آية · صفحة ' + pageRangeLabel(dr.ayahFrom, dr.ayahTo) + ' · ' + compactRangeLabel(dr);
     }
     else if (lockedIdx >= 0) sub = 'نصيب ' + PRAYERS[lockedIdx].label + ' هيفتح ' + fmtT(w.times[PRAYERS[lockedIdx].key]);
     else sub = 'كل الأنصبة مفتوحة';
