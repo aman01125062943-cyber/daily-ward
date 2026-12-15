@@ -1558,6 +1558,170 @@
     });
   }
 
+
+  /* ---------------- صفحة يوم متشارك: قراءة + استماع ---------------- */
+  var DAY = { date: null, audio: null, list: [], i: 0, playing: false };
+  window.__DAY = DAY;
+
+  function dayParamDate() {
+    var q;
+    try { q = new URLSearchParams(location.search); } catch (e) { return null; }
+    var d = q.get('d');
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) { var dd = keyToDate(d); if (!isNaN(dd.getTime())) return dd; }
+    var n = parseInt(q.get('day'), 10);
+    if (n >= 1 && n <= 30) return addDays(START_DAY, n - 1);
+    return null;
+  }
+
+  function ayahList(fromKey, toKey) {
+    var a = String(fromKey).split(':').map(Number), b = String(toKey).split(':').map(Number);
+    var out = [], s = a[0], y = a[1], guard = 0;
+    while ((s < b[0] || (s === b[0] && y <= b[1])) && guard++ < 6000) {
+      out.push(s + ':' + y);
+      y++;
+      var cnt = (INDEX.surahs[s - 1] || {}).count || 0;
+      if (cnt && y > cnt) { s++; y = 1; }
+    }
+    return out;
+  }
+
+  function ayahTexts(juz) {
+    return loadJuz(juz).then(function (d) {
+      var map = {};
+      (d.pages || []).forEach(function (pg) {
+        (pg.lines || []).forEach(function (ln) {
+          (ln.tokens || []).forEach(function (tk) {
+            if (!tk.v) return;
+            map[tk.v] = (map[tk.v] || '') + (tk.e ? ' ' + tk.t : (map[tk.v] ? ' ' : '') + tk.t);
+          });
+        });
+      });
+      return map;
+    });
+  }
+
+  function dayShare(date) {
+    var url = location.origin + location.pathname + '?d=' + dayKeyOf(date);
+    var j = juzForDate(date);
+    var txt = 'ورد يوم ' + dayKeyOf(date) + ' — الجزء ' + arNum(j);
+    if (navigator.share) { navigator.share({ title: 'الورد اليومي', text: txt, url: url }).catch(function () {}); return; }
+    if (navigator.clipboard) { navigator.clipboard.writeText(url).then(function () { toast('اتنسخ لينك الورد على جهازك'); }).catch(function () { toast(url, 5000); }); return; }
+    toast(url, 5000);
+  }
+
+  function dayAudioStop() {
+    DAY.playing = false;
+    clearTimeout(DAY.timer);
+    if (DAY.audio) { try { DAY.audio.pause(); } catch (e) {} }
+    var b = document.getElementById('dayListen');
+    if (b) b.textContent = '🔊 استمع للورد';
+  }
+
+  function dayAudioFail() {
+    DAY.playing = false;
+    var b = document.getElementById('dayListen');
+    if (b) b.textContent = '🔊 استمع للورد';
+    toast('الصوت مش متاح دلوقتي — تقدر تقرا الورد عادي');
+  }
+
+  function dayAudioNext() {
+    var k = DAY.list[DAY.i];
+    if (!k) { DAY.playing = false; var b = document.getElementById('dayListen'); if (b) b.textContent = '🔊 استمع للورد'; return; }
+    var btn = document.getElementById('dayListen');
+    if (btn) btn.textContent = '⏹ وقف الاستماع (' + arNum(DAY.i + 1) + '/' + arNum(DAY.list.length) + ')';
+    DAY.audio.src = ayahUrl(k);
+    var pr = DAY.audio.play();
+    if (pr && pr.catch) pr.catch(dayAudioFail);
+    /* لو الصوت ما اشتغلش في ٩ ثواني (شبكة/ملف مش موجود) — نوقف ونقول للمستخدم، القراءة تفضل شغالة */
+    clearTimeout(DAY.timer);
+    DAY.timer = setTimeout(function () {
+      if (!DAY.playing) return;
+      var a = DAY.audio;
+      if (!a || a.readyState < 3 || a.currentTime < 0.2) dayAudioFail();
+    }, 9000);
+  }
+
+  function dayAudioToggle(date) {
+    if (DAY.playing) { dayAudioStop(); return; }
+    var j = juzForDate(date);
+    var jz = INDEX.juzs[j - 1];
+    var list = [];
+    jz.portions.forEach(function (p) { list = list.concat(ayahList(p.from, p.to)); });
+    if (!list.length) { dayAudioFail(); return; }
+    DAY.list = list; DAY.i = 0; DAY.playing = true;
+    if (!DAY.audio) {
+      DAY.audio = new Audio();
+      DAY.audio.preload = 'metadata';
+      DAY.audio.addEventListener('playing', function () { clearTimeout(DAY.timer); });
+      DAY.audio.addEventListener('ended', function () { clearTimeout(DAY.timer); DAY.i++; dayAudioNext(); });
+      DAY.audio.addEventListener('error', dayAudioFail);
+    }
+    dayAudioNext();
+  }
+
+  function openDayView(date) {
+    var host = document.getElementById('view-day');
+    if (!host) {
+      host = document.createElement('section');
+      host.id = 'view-day';
+      host.className = 'view';
+      document.body.appendChild(host);
+    }
+    ['view-home', 'view-adhkar', 'view-stats', 'view-dhikr'].forEach(function (id) {
+      var el = document.getElementById(id); if (el) el.hidden = true;
+    });
+    host.hidden = false;
+    window.scrollTo(0, 0);
+    dayAudioStop();
+
+    var j = juzForDate(date);
+    var jz = INDEX.juzs[j - 1];
+    var hij = '';
+    try { hij = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(date); } catch (e) {}
+    var greg = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
+
+    host.innerHTML =
+      '<div class="day-wrap">' +
+        '<div class="day-h">' + greg + (hij ? ' · ' + hij : '') + '</div>' +
+        '<div class="day-j">الجزء ' + JUZ_NAMES[j - 1] + '</div>' +
+        '<div class="day-btns">' +
+          '<button id="dayListen" class="day-b" type="button">🔊 استمع للورد</button>' +
+          '<button id="dayRead" class="day-b alt" type="button">📖 اقرأ الورد</button>' +
+          '<button id="dayShareBtn" class="day-b ghost" type="button">🔗 شارك</button>' +
+        '</div>' +
+        '<div id="dayBody" class="day-body"><div class="day-load">بنجهّز الورد…</div></div>' +
+      '</div>';
+
+    document.getElementById('dayListen').onclick = function () { dayAudioToggle(date); };
+    document.getElementById('dayRead').onclick = function () {
+      var b = document.getElementById('dayBody'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    document.getElementById('dayShareBtn').onclick = function () { dayShare(date); };
+
+    return ayahTexts(j).then(function (map) {
+      var body = document.getElementById('dayBody');
+      if (!body) return;
+      var html = '';
+      jz.portions.forEach(function (p, i) {
+        var nm = (PRAYERS[i] || {}).name || p.prayer;
+        var tmv = timesFor(date)[(PRAYERS[i] || {}).key];
+        var tms = (tmv == null || tmv === '') ? '' : fmtT(tmv);
+        html += '<div class="day-part"><div class="day-pt">' + nm + (tms ? ' · ' + tms : '') + '</div>';
+        var list = ayahList(p.from, p.to);
+        list.forEach(function (k) {
+          var t = map[k];
+          if (!t) return;
+          html += '<span class="day-ay">' + t + '</span> ';
+        });
+        html += '</div>';
+      });
+      body.innerHTML = html || '<div class="day-load">النص مش متاح للجزء ده.</div>';
+    }).catch(function () {
+      var body = document.getElementById('dayBody');
+      if (body) body.innerHTML = '<div class="day-load">النص مش متاح دلوقتي.</div>';
+    });
+  }
+
   function route() {
     var h = (location.hash || '#/home').split('?')[0];
     var parts = h.replace(/^#\/?/, '').split('/');
@@ -1575,8 +1739,8 @@
     }
     if (parts[0] === 'day' && parts[1]) {
       var dd = keyToDate(parts[1]);
-      VIEW_DAY = isNaN(dd.getTime()) ? null : dd;
-      h = '#/home';
+      if (!isNaN(dd.getTime())) { openDayView(dd); setNavActive('#/home'); return; }
+      VIEW_DAY = null; h = '#/home';
     } else if (parts[0] === 'home') {
       VIEW_DAY = null;
     }
@@ -1590,6 +1754,7 @@
       window.scrollTo(0, 0);
       return;
     }
+    var dv = document.getElementById('view-day'); if (dv) dv.hidden = true;
     if (!R.locked && !$('#lock').hidden) $('#lock').hidden = true;
     if (parts[0] !== 'ward' && !$('#reader').hidden && !R.locked) closeReader();
     $('#view-dhikr').hidden = true;
@@ -2041,6 +2206,9 @@
     loadIndex().then(function () {
       return Promise.all([loadAdhkar(), loadQuarters()]);
     }).then(function () {
+      /* لينك يوم متشارك: ?d=YYYY-MM-DD أو ?day=15 */
+      var pd = dayParamDate();
+      if (pd) { location.hash = '#/day/' + dayKeyOf(pd); }
       route();
       applyEntry();
       setInterval(function () {
