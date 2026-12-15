@@ -1060,6 +1060,7 @@
 
   function closeReader() {
     micStop();
+    asrStop();
     wakeSet(false);
     exitLock();
     pauseAudio();
@@ -1863,7 +1864,7 @@
   function paintMicBtn() {
     var b = $('#btnMic');
     if (!b) return;
-    b.classList.toggle('on', !!MIC.on);
+    b.classList.toggle('on', !!MIC.on || !!ASR.on);
     b.setAttribute('aria-pressed', MIC.on ? 'true' : 'false');
     b.setAttribute('aria-label', MIC.on ? 'إيقاف المايك' : 'اقرأ والمايك يتابعك');
   }
@@ -1929,6 +1930,103 @@
     } else {
       micDiagSet('#mdPerm', 'getUserMedia مش موجود');
     }
+  }
+
+  /* ---------------- مايك السيرفر (quran-asr-tiny) — بديل أدق من تعرّف المتصفح ---------------- */
+  var ASR = { on: false, stream: null, ctx: null, proc: null, src: null, buf: [], session: null, timer: null, endpoint: '' };
+
+  function asrEndpoint() { return (settings.asrEndpoint || '').replace(/\/$/, ''); }
+
+  function asrStart() {
+    if (!asrEndpoint()) return false;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.AudioContext) {
+      micDiagSet('#mdText', 'المتصفح مش بيدعم التقاط الصوت');
+      return true;
+    }
+    ASR.on = true;
+    ASR.session = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    ASR.buf = [];
+    micDiagShow(true);
+    micDiagSet('#mdSr', 'سيرفر (quran-asr-tiny)');
+    micDiagSet('#mdLang', 'ar (الموديل)');
+    micDiagSet('#mdErr', '—');
+    micDiagSet('#mdPerm', 'بنسأل…');
+    micDiagSet('#mdText', 'بيسمع…');
+    navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }).then(function (st) {
+      ASR.stream = st;
+      micDiagSet('#mdPerm', 'مسموح');
+      var ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+      ASR.ctx = ctx;
+      var src = ctx.createMediaStreamSource(st);
+      var proc = ctx.createScriptProcessor(4096, 1, 1);
+      ASR.src = src; ASR.proc = proc;
+      proc.onaudioprocess = function (ev) {
+        if (!ASR.on) return;
+        var inp = ev.inputBuffer.getChannelData(0);
+        var copy = new Float32Array(inp.length);
+        copy.set(inp);
+        ASR.buf.push(copy);
+      };
+      src.connect(proc);
+      proc.connect(ctx.destination);
+      ASR.timer = setInterval(asrSend, 3000);
+      toast('اقرأ بصوتك — التظليل هيتبعك');
+    }).catch(function (e) {
+      micDiagSet('#mdPerm', 'مرفوض: ' + ((e && e.name) || 'خطأ'));
+      micDiagSet('#mdText', 'محتاج إذن المايك');
+      asrStop();
+    });
+    return true;
+  }
+
+  function asrStop() {
+    ASR.on = false;
+    if (ASR.timer) { clearInterval(ASR.timer); ASR.timer = null; }
+    if (ASR.proc) { try { ASR.proc.disconnect(); } catch (e) {} }
+    if (ASR.src) { try { ASR.src.disconnect(); } catch (e) {} }
+    if (ASR.stream) { ASR.stream.getTracks().forEach(function (t) { t.stop(); }); }
+    if (ASR.ctx) { try { ASR.ctx.close(); } catch (e) {} }
+    ASR.stream = ASR.ctx = ASR.proc = ASR.src = null;
+    ASR.buf = [];
+  }
+
+  function asrSend() {
+    if (!ASR.on || !ASR.buf.length) return;
+    var total = 0, i;
+    for (i = 0; i < ASR.buf.length; i++) total += ASR.buf[i].length;
+    var all = new Float32Array(total), o = 0;
+    for (i = 0; i < ASR.buf.length; i++) { all.set(ASR.buf[i], o); o += ASR.buf[i].length; }
+    ASR.buf = [];
+    if (total < 8000) return;
+    var bytes = new Uint8Array(all.buffer);
+    var b64 = '';
+    for (i = 0; i < bytes.length; i += 0x8000) {
+      b64 += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    b64 = btoa(b64);
+    var k = WM.k || (R.ayahs && R.ayahs[R.qi]);
+    var words = [];
+    if (k) {
+      var els = $$('.w[data-a="' + k + '"], .end[data-a="' + k + '"]');
+      words = els.filter(function (e) { return e.classList.contains('w'); }).map(function (e) { return e.textContent; });
+    }
+    if (!words.length) return;
+    var body = JSON.stringify({ ayah: k, words: words, sample_rate: 16000, session: ASR.session, pcm_b64: b64 });
+    fetch(asrEndpoint() + '/match', { method: 'POST', headers: { 'content-type': 'application/json' }, body: body })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        window.__wardLastAsr = j;
+        micDiagSet('#mdErr', '—');
+        micDiagSet('#mdText', (j.text || '').slice(-70) || 'لم يسمع شيئًا');
+        if (j.rtf) micDiagSet('#mdLang', 'RTF ' + j.rtf);
+        if (!WM.words.length) highlightCurrent();
+        if (typeof j.word_index === 'number' && j.word_index >= 0 && j.word_index >= WM.i && WM.words[j.word_index]) {
+          WM.i = j.word_index;
+          paintWord(j.word_index);
+          scrollAyahIntoView(WM.k);
+        }
+      })
+      .catch(function (e) { micDiagSet('#mdErr', 'net: ' + (e && e.message ? e.message.slice(0, 40) : 'fail')); });
   }
 
   function micStart() {
@@ -2009,6 +2107,11 @@
   }
 
   function toggleMic() {
+    if (asrEndpoint()) {
+      if (ASR.on) { asrStop(); micDiagShow(false); paintMicBtn(); }
+      else { asrStart(); paintMicBtn(); }
+      return;
+    }
     if (!micSR()) {
       toast('المايك محتاج Chrome — افتح نفس اللينك في Chrome (مش شغال جوه التطبيق)');
       return;
@@ -3855,6 +3958,22 @@
     window.__wardAudioState = function () { return { t: +(audio.currentTime || 0).toFixed(2), paused: audio.paused, dur: +(audio.duration || 0).toFixed(1), src: (audio.currentSrc || '').slice(-38) }; };
     window.__wardSegs = function (k) { var v = SEG[segKey(k)]; return v ? v.length : (v === null ? 'none' : 'pending'); };
     window.__wardSegAt = function (k, ms) { var v = SEG[segKey(k)]; if (!v) return null; var idx = 0; for (var i = 0; i < v.length; i++) { if (ms >= v[i][2]) idx = v[i][0]; else break; } return idx; };
+    window.__wardAsrTest = function (startSec, durSec) {
+      ASR.on = true;
+      if (!ASR.session) ASR.session = 'qa' + Date.now().toString(36);
+      var url = 'https://everyayah.com/data/Minshawy_Murattal_128kbps/004024.mp3';
+      return fetch(url).then(function (r) { return r.arrayBuffer(); }).then(function (ab) {
+        var C = window.AudioContext || window.webkitAudioContext;
+        var ctx = new C({ sampleRate: 16000 });
+        return ctx.decodeAudioData(ab).then(function (buf) {
+          var sr = buf.sampleRate, off = Math.floor(startSec * sr), n = Math.floor(durSec * sr);
+          var data = buf.getChannelData(0).slice(off, off + n);
+          ASR.buf.push(data);
+          asrSend();
+          return { pushed: data.length };
+        });
+      });
+    };
     window.__wardMicFeed = function (t) { micFeed(t); };
     window.__wardMicSupported = function () { return !!micSR(); };
     var navBtn = $('#btnNav'); if (navBtn) navBtn.onclick = openNavSheet;
