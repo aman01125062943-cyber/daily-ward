@@ -74,6 +74,25 @@
       </div>
     </div>
 
+    <div class="prayer-strip" id="prayerStrip"></div>
+
+    <button class="adhkar-line" id="adhkarTeaser">
+      <span class="al-main" id="teaserSub">أذكار الصباح والمساء</span>
+      <span class="al-cta">افتح</span>
+    </button>
+
+    <div class="quick-row" id="quickRow">
+      <button class="qbtn" id="continueCard" hidden>
+        <span class="qi">↩</span><span class="ql">كمّل من حيث وقفت</span>
+      </button>
+      <button class="qbtn" id="favsCard">
+        <span class="qi">★</span><span class="ql">المفضلة</span><span class="qn" id="favsCount">٠</span>
+      </button>
+      <a class="qbtn" id="planCard" href="#/khatma">
+        <span class="qi">◎</span><span class="ql">خطة الختم</span>
+      </a>
+    </div>
+
     <div class="card streak" id="streakCard">
       <div class="teaser-text">
         <h4><span id="streakTitle">سلسلة ٠ يوم</span></h4>
@@ -84,33 +103,6 @@
         <input type="checkbox" id="chkRemind">
       </label>
     </div>
-
-    <button class="card cont" id="continueCard" hidden>
-      <div class="teaser-text">
-        <h4>كمّل من حيث وقفت</h4>
-        <p id="continueSub">—</p>
-      </div>
-      <span class="btn ghost sm">افتح</span>
-    </button>
-
-    <button class="card soft" id="favsCard">
-      <div class="teaser-text">
-        <h4>⭐ المفضلة</h4>
-        <p id="favsSub">الآيات اللي علّمتها بنجمة</p>
-      </div>
-      <span class="btn ghost sm" id="favsCount">٠</span>
-    </button>
-
-    <button class="juz-pick" id="juzPickCard">
-      <span class="jp-ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5v-13Z" stroke="currentColor" stroke-width="1.5"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5A1.5 1.5 0 0 0 20 18.5v-13Z" stroke="currentColor" stroke-width="1.5"/></svg>
-      </span>
-      <span class="jp-main">
-        <span class="jp-title" id="juzPickTitle">اختار جزء من ١ لـ٣٠</span>
-        <span class="jp-sub" id="juzPickSub">تفتح أي جزء في أي وقت — ورد النهاردة بيفضل زي ما هو</span>
-      </span>
-      <span class="jp-cta" id="juzPickCta">اختار</span>
-    </button>
 
     <div class="section-head">
       <h3 id="portionsTitle">أنصبة اليوم</h3>
@@ -251,6 +243,9 @@
     <button class="rbtn" id="btnTrans" aria-label="الترجمة" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none"><path d="M4.5 6.5h9M9 4.5v2M11.5 6.5c-.6 3.4-2.7 6.2-6 7.6M6.6 10.4c.9 2 2.6 3.6 4.9 4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M13.6 19.5l3.2-8 3.2 8M14.9 16.6h3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
+    <button class="rbtn" id="btnMore" aria-label="المزيد">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/></svg>
+    </button>
     <button class="rbtn" id="btnLock" aria-label="وضع القفل">
       <svg viewBox="0 0 24 24" fill="none"><rect x="5.5" y="10.5" width="13" height="9" rx="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
     </button>
@@ -278,11 +273,9 @@
         <svg id="icoPause" viewBox="0 0 24 24" fill="currentColor" hidden><path d="M7.5 5h3.2v14H7.5zM13.3 5h3.2v14h-3.2z"/></svg>
       </button>
       <div class="player-meta">
-        <span id="playerReciter">المنشاوي</span>
         <div class="player-line"><span id="playerAyah">—</span><span id="playerTime">—</span></div>
         <div class="player-seek"><div id="playerSeek"></div></div>
       </div>
-      <button class="speed-pill" id="btnSpeed" aria-label="سرعة التظليل"><small>سرعة</small><span id="speedLabel">عادي</span></button>
     </div>
     <button class="icon-btn light" id="btnNextPage" aria-label="الصفحة التالية">
       <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -440,15 +433,8 @@
       <span>افتح كل الأنصبة الآن<small>للتجربة أو لو مش عايز تلتزم بالمواعيد</small></span>
       <input type="checkbox" id="chkOverride">
     </label>
-    <div class="field backup-field">
-      <span>نسخة احتياطية<small>وردك وأذكارك على الجهاز ده بس. انقلهم لجهاز تاني بملف واحد، من غير حساب.</small></span>
-      <div class="backup-row">
-        <button class="btn ghost sm" id="btnExport">صدّر</button>
-        <button class="btn ghost sm" id="btnImport">استورد</button>
-        <input type="file" id="fileImport" accept="application/json,.json" hidden>
-      </div>
-    </div>
-    <div class="times-preview" id="timesPreview"></div>
+    <button class="opt-row" id="openBackup"><span>نسخة احتياطية</span><span class="tick">›</span></button>
+    <button class="opt-row" id="openTimes"><span>مواقيت الصلاة النهاردة</span><span class="tick">›</span></button>
     <div class="doc-links">
       <a href="privacy.html">سياسة الخصوصية</a><span>·</span><a href="terms.html">شروط الاستخدام</a>
     </div>
@@ -462,10 +448,50 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="assets/prayer.js?v=111"></script>
 <script src="assets/ward-logic.js?v=111"></script>
-<script src="assets/app.js?v=116"></script>
+<script src="assets/app.js?v=117"></script>
 <script src="assets/analytics.js?v=2" defer></script>
 <script>window.APP_ANALYTICS={app:"ward",url:"https://shmxwqxejeuyitvfuoie.supabase.co",key:"sb_publishable_-yzynuWK0hpFarHsn02IjA_tfyJABJf"};</script>
 <script src="assets/analytics-sessions.js?v=5" defer></script>
+
+
+
+<div class="sheet" id="backupSheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-grip"></div>
+    <div class="sheet-head"><h3>نسخة احتياطية</h3><button class="sheet-x" data-close-sub aria-label="قفل">✕</button></div>
+    <p class="sheet-sub">وردك وأذكارك على الجهاز ده بس. انقلهم لجهاز تاني بملف واحد، من غير حساب.</p>
+    <div class="backup-row">
+      <button class="btn ghost sm" id="btnExport">صدّر</button>
+      <button class="btn ghost sm" id="btnImport">استورد</button>
+      <input type="file" id="fileImport" accept="application/json,.json" hidden>
+    </div>
+  </div>
+</div>
+<div class="sheet" id="timesSheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-grip"></div>
+    <div class="sheet-head"><h3>مواقيت الصلاة النهاردة</h3><button class="sheet-x" data-close-sub aria-label="قفل">✕</button></div>
+    <div class="times-preview" id="timesPreview"></div>
+  </div>
+</div>
+
+<div class="sheet" id="readerMoreSheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-grip"></div>
+    <div class="sheet-head"><h3>المزيد</h3><button class="sheet-x" id="moreClose" aria-label="قفل">✕</button></div>
+    <div class="opt-list" id="moreList">
+      <button class="opt-row" data-more="audio"><span>الصوت والقارئ</span><span class="tick">›</span></button>
+      <button class="opt-row" data-more="trans"><span>الترجمة</span><span class="tick" id="moreTransState">مقفولة</span></button>
+      <button class="opt-row" data-more="modes"><span>أوضاع القراءة</span><span class="tick">›</span></button>
+      <div class="opt-row" data-more="font"><span>حجم الخط</span><span class="font-ctrl"><button class="fbtn" id="moreFontMinus">أ−</button><button class="fbtn" id="moreFontPlus">أ+</button></span></div>
+      <button class="opt-row" data-more="export"><span>حفظ الصفحة صورة</span><span class="tick">›</span></button>
+      <button class="opt-row" data-more="juz"><span>اختار جزء</span><span class="tick">›</span></button>
+      <button class="opt-row" data-more="quick"><span>اقرأ ٥ دقايق</span><span class="tick">›</span></button>
+      <button class="opt-row" data-more="lock"><span>وضع القفل</span><span class="tick">›</span></button>
+      <button class="opt-row" data-more="full"><span>ملء الشاشة</span><span class="tick">›</span></button>
+    </div>
+  </div>
+</div>
 
 <div class="sheet" id="audioSheet" hidden>
   <div class="sheet-panel">

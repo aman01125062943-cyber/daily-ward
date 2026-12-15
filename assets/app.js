@@ -522,7 +522,8 @@
         '<div class="kc-foot">خلصت ' + arNum(st.percent) + '٪ · فاضل ' + arNum(st.remainingDays) + ' يوم · ' + arNum(st.khatmas) + ' ختمة كاملة</div>';
       card.innerHTML += '';
     }
-    hero.parentNode.insertBefore(card, hero.nextSibling); /* بعد الهيرو — مش فوقه، عشان مايتغطاش */
+    var anchorEl = document.getElementById('portions') || document.getElementById('quickRow') || hero;
+    anchorEl.parentNode.insertBefore(card, anchorEl.nextSibling); /* تحت الأنصبة — مش فوق الطية */
 
   }
 
@@ -723,19 +724,11 @@
     $('#ringTxt').textContent = arNum(doneCount) + '/' + arNum(5);
 
     $('#btnContinue').textContent = doneCount === 5 ? 'افتح الجزء' : (nx >= 0 ? 'افتح نصيب ' + PRAYERS[nx].name : 'استعرض الأنصبة');
-    var hb = document.querySelector('.hero-body');
-    if (hb && !hb.querySelector('.quick-btn')) {
-      var qa = document.createElement('a');
-      qa.className = 'quick-btn hero-quick';
-      qa.setAttribute('data-quick', '');
-      qa.setAttribute('href', '#/quick');
-      qa.textContent = '⏱️ اقرأ ٥ دقايق';
-      hb.appendChild(qa);
-    }
     $('#btnContinue').onclick = function () { openReader(cycleJuz, nx >= 0 ? nx : 0, w.date); };
 
     $('#portionsTitle').textContent = mj ? 'أنصبة الجزء ' + JUZ_NAMES[mj - 1] : 'أنصبة اليوم';
     var pickT = $('#juzPickTitle'), pickS = $('#juzPickSub'), pickC = $('#juzPickCta');
+    if (pickT) {
     if (mj) {
       var mFirst = portionsOf(mj)[0], mLast = portionsOf(mj)[4];
       pickT.textContent = 'اختيار يدوي · الجزء ' + JUZ_NAMES[mj - 1];
@@ -745,6 +738,7 @@
       pickT.textContent = 'اختار جزء من ١ لـ٣٠';
       pickS.textContent = 'تفتح أي جزء في أي وقت — ورد النهاردة بيفضل زي ما هو';
       pickC.textContent = 'اختار';
+    }
     }
 
     var hint = '';
@@ -788,9 +782,41 @@
     var d = dayLog(dayKey);
     var todayTotal = 0;
     Object.keys(d.adhkar).forEach(function (k) { todayTotal += d.adhkar[k] || 0; });
-    $('#teaserSub').textContent = todayTotal > 0
-      ? 'النهاردة: ' + arNum(todayTotal) + ' ذكر · ' + arNum(d.ayahs) + ' آية'
-      : 'ابدأ العدّاد — كل ذكر بيتحفظ على جهازك';
+    var tsEl = $('#teaserSub');
+    if (tsEl) {
+      loadAdhkarDay().then(function (dd) {
+        var m = (dd.sets.morning || []).length, e2 = (dd.sets.evening || []).length;
+        var dm = 0, de = 0;
+        (dd.sets.morning || []).forEach(function (it) { if ((d.adhkar['ad-' + it.id] || 0) >= it.count) dm++; });
+        (dd.sets.evening || []).forEach(function (it) { if ((d.adhkar['ad-' + it.id] || 0) >= it.count) de++; });
+        tsEl.textContent = 'أذكار الصباح ' + arNum(dm) + '/' + arNum(m) + ' · المساء ' + arNum(de) + '/' + arNum(e2);
+      }).catch(function () { tsEl.textContent = 'أذكار الصباح والمساء'; });
+    }
+    renderPrayerStrip(juz, dayKey, w);
+  }
+
+  /* شريط الصلوات الخمس: اسم + وقت + حالة، والدوس بيفتح النصيب أو بيقول إمتى يفتح */
+  function renderPrayerStrip(juz, dayKey, w) {
+    var host = $('#prayerStrip');
+    if (!host) return;
+    host.innerHTML = '';
+    PRAYERS.forEach(function (pr, idx) {
+      var p = dayPortions(w.date)[idx];
+      var done = portionDone(juz, idx, dayKey);
+      var open = portionUnlocked(idx, w.times, w.date);
+      var at = w.times[pr.key];
+      var el = document.createElement('button');
+      el.className = 'ps-cell' + (done ? ' done' : (open ? ' open' : ''));
+      el.setAttribute('data-prayer', pr.key);
+      el.innerHTML = '<span class="ps-n">' + pr.label.replace('صلاة ', '').replace('بعد ', '') + '</span>' +
+        '<span class="ps-t">' + (at != null ? fmtT(at) : '—') + '</span>' +
+        '<span class="ps-s">' + (done ? 'تم' : (open ? 'مفتوح' : 'مقفول')) + '</span>';
+      el.onclick = function () {
+        if (!open) { showLockedInfo(pr, at, idx, juz); return; }
+        openReader(juz, idx, w.date);
+      };
+      host.appendChild(el);
+    });
   }
 
   function showLockedInfo(pr, at, idx, juz) {
@@ -967,6 +993,11 @@
     opts = opts || {};
     R.autoEntry = !!opts.autoEntry;
     R.juz = juz; R.portion = portion; R.idx = 0; R.maxIdx = 0; R.qi = 0;
+    setTimeout(function () {
+      var pa = $('#playerAyah'), pt = $('#playerTime');
+      if (pa && R.ayahs && R.ayahs.length) pa.textContent = 'آية ' + arNum(+R.ayahs[0].split(':')[1]);
+      if (pt) pt.textContent = '٠:٠٠';
+    }, 0);
     R.day = wardDate || new Date(); startedOnce = false; wasPaused = false;
     var rd = $('#reader');
     rd.style.pointerEvents = '';
@@ -1527,7 +1558,7 @@
     $$('.w.cur, .end.cur').forEach(function (e) { e.classList.remove('cur'); });
     paintAyah(k);
     if (!k) return;
-    $('#playerAyah').textContent = 'آية ' + arNum(+k.split(':')[1]);
+    var paEl = $('#playerAyah'); if (paEl) paEl.textContent = 'آية ' + arNum(+k.split(':')[1]);
     if (settings.translate) renderTranslation(k);
     /* jump to the page that holds this ayah */
     if (readMode() === 'follow') { buildPlan(k); paintWord(0); return; }
@@ -3259,6 +3290,7 @@
     var bfav = $('#btnFav'); if (bfav) bfav.onclick = toggleFav;
     var cc = $('#continueCard'); if (cc) cc.onclick = function () { if (settings.lastPos) openAtAyah(settings.lastPos.ayahKey, settings.lastPos.page); };
     var fc = $('#favsCard'); if (fc) fc.onclick = function () { location.hash = '#/favs'; };
+    var al = $('#adhkarTeaser'); if (al) al.onclick = function () { location.hash = '#/adhkar-day'; };
     var bc = $('#btnCardClose'); if (bc) bc.onclick = function () { $('#cardSheet').hidden = true; };
     var bs = $('#btnCardShare'); if (bs) bs.onclick = shareCard;
     $$('#cardThemeSeg button').forEach(function (b) {
@@ -3279,7 +3311,7 @@
     $('#btnPrevPage').onclick = function () { goPage(-1); };
     $('#btnNextPage').onclick = function () { goPage(1); };
     $('#btnPlay').onclick = toggleAudio;
-    $('#juzPickCard').onclick = openJuzSheet;
+    var jp = $('#juzPickCard'); if (jp) jp.onclick = openJuzSheet;
     $('#btnJuzToday').onclick = function () {
       settings.manualJuz = null;
       saveSettings();
@@ -3288,7 +3320,7 @@
       toast('رجعت لورد النهاردة');
     };
     $('#juzSheet').addEventListener('click', function (e) { if (e.target === $('#juzSheet')) $('#juzSheet').hidden = true; });
-    $('#btnSpeed').onclick = function () { renderSpeedGrid(); $('#speedSheet').hidden = false; };
+    var spB = $('#btnSpeed'); if (spB) spB.onclick = function () { renderSpeedGrid(); $('#speedSheet').hidden = false; };
     /* ---- ورقة الصوت: القارئ / السرعة / التكرار / أوفلاين ---- */
     function renderAudioSheet() {
       var list = $('#reciterList');
@@ -3430,6 +3462,38 @@
     window.__wardSetAudioCap = function (mb) { settings.audioCapMB = +mb; storageNote(); return settings.audioCapMB; };
     window.__wardAudioIdx = function () { return audioIdx(); };
     window.__wardDownloadJuz = function (k) { return downloadJuz(k); };
+    var ob = $('#openBackup'); if (ob) ob.onclick = function () { $('#backupSheet').hidden = false; };
+    var ot = $('#openTimes'); if (ot) ot.onclick = function () { $('#timesSheet').hidden = false; };
+    document.querySelectorAll('[data-close-sub]').forEach(function (b) {
+      b.onclick = function () { var sh = b.closest('.sheet'); if (sh) sh.hidden = true; };
+    });
+    document.querySelectorAll('#backupSheet,#timesSheet').forEach(function (sh) {
+      sh.addEventListener('click', function (e) { if (e.target === sh) sh.hidden = true; });
+    });
+    var moreBtn = $('#btnMore');
+    if (moreBtn) moreBtn.onclick = function () {
+      var sh = $('#readerMoreSheet'); if (sh) sh.hidden = false;
+      var st = $('#moreTransState'); if (st) st.textContent = settings.translate ? 'شغالة' : 'مقفولة';
+    };
+    var moreClose = $('#moreClose'); if (moreClose) moreClose.onclick = function () { $('#readerMoreSheet').hidden = true; };
+    var moreSheet = $('#readerMoreSheet');
+    if (moreSheet) moreSheet.onclick = function (e) { if (e.target === moreSheet) moreSheet.hidden = true; };
+    var mfm = $('#moreFontMinus'); if (mfm) mfm.onclick = function (e) { e.stopPropagation(); var b = $('#btnFontMinus'); if (b) b.click(); };
+    var mfp = $('#moreFontPlus'); if (mfp) mfp.onclick = function (e) { e.stopPropagation(); var b = $('#btnFontPlus'); if (b) b.click(); };
+    document.querySelectorAll('#moreList .opt-row').forEach(function (row) {
+      row.onclick = function () {
+        var k = row.getAttribute('data-more');
+        var sh = $('#readerMoreSheet'); if (sh) sh.hidden = true;
+        if (k === 'audio') openAudioSheet();
+        else if (k === 'trans') toggleTranslate();
+        else if (k === 'modes') { var b = $('#btnModes'); if (b) b.click(); }
+        else if (k === 'export') { var b2 = $('#btnExport'); if (b2) b2.click(); }
+        else if (k === 'juz') openJuzSheet();
+        else if (k === 'quick') { location.hash = '#/quick'; }
+        else if (k === 'lock') { var bl = $('#btnLock'); if (bl) bl.click(); }
+        else if (k === 'full') { var bf = $('#btnFull'); if (bf) bf.click(); }
+      };
+    });
     var trBtn = $('#btnTrans');
     if (trBtn) { trBtn.setAttribute('aria-pressed', settings.translate ? 'true' : 'false'); trBtn.onclick = toggleTranslate; }
     var srcEl = $('#trSrc');
