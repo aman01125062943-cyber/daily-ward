@@ -16,3 +16,8 @@ for (const name of ['morning', 'evening']) {
 if (!d.source || !d.source.url) { console.error('مفيش مصدر'); bad++; }
 if (bad) { console.error('مشاكل:', bad); process.exit(1); }
 console.log('OK');
+
+/* قاعدة الإدراج: كل بند لازم يكون له مصدر، والمستبعدين لازم يكونوا موثّقين */
+if (!d.rule) fail('الملف لازم يحتوي على حقل rule (قاعدة الإدراج)');
+if (!Array.isArray(d.not_in_hisn) || !d.not_in_hisn.length) fail('لازم قائمة not_in_hisn موثّقة');
+if (!Array.isArray(d.excluded) || !d.excluded.length) fail('لازم قائمة excluded موثّقة');
