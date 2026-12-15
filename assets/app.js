@@ -12,7 +12,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -24,6 +24,68 @@
     if (typeof d.ayahs !== 'number') d.ayahs = 0;
     if (!Array.isArray(d.done)) d.done = [];
     return d;
+  }
+
+  /* ---------------- السلسلة والإشعار اليومي ---------------- */
+  function dayCounted(k) {
+    var d = log[k];
+    if (!d) return false;
+    if ((d.done || []).length > 0) return true;
+    if ((d.ayahs || 0) > 0) return true;
+    var ad = d.adhkar || {};
+    for (var id in ad) if (ad[id] > 0) return true;
+    return false;
+  }
+
+  /** السلسلة: أيام متتالية فيها نصيب أو أذكار، بترجع من النهاردة (أو من إمبارح لو النهاردة لسه مفتوح) */
+  function streakStats() {
+    var today = startOfDay(new Date());
+    var cur = today;
+    if (!dayCounted(dayKeyOf(cur))) cur = addDays(cur, -1); /* اليوم لسه ما خلصش — مش بنكسر السلسلة */
+    var now = 0, guard = 0;
+    while (dayCounted(dayKeyOf(cur)) && guard++ < 4000) { now++; cur = addDays(cur, -1); }
+    var best = 0, run = 0, keys = Object.keys(log).sort();
+    var prev = null;
+    keys.forEach(function (k) {
+      if (!dayCounted(k)) return;
+      var d = keyToDate(k);
+      if (prev && Math.round((d - prev) / 86400000) === 1) run++; else run = 1;
+      if (run > best) best = run;
+      prev = d;
+    });
+    return { now: now, best: Math.max(best, now), todayDone: dayCounted(dayKeyOf(today)) };
+  }
+
+  function paintStreak() {
+    var el = $('#streakTitle'), sub = $('#streakSub');
+    if (!el) return;
+    var s = streakStats();
+    el.textContent = s.now > 0 ? ('🔥 سلسلة ' + arNum(s.now) + (s.now === 1 ? ' يوم' : ' يوم')) : 'سلسلة ٠ يوم';
+    sub.textContent = s.now === 0
+      ? 'اقرأ نصيب واحد النهاردة والسلسلة تبدأ.'
+      : (s.todayDone
+        ? 'كمّلت النهاردة ✓ · أطول سلسلة: ' + arNum(s.best) + ' يوم'
+        : 'لسه فاضل نصيب النهاردة · أطول سلسلة: ' + arNum(s.best) + ' يوم');
+    var cb = $('#chkRemind'); if (cb) cb.checked = !!settings.remind;
+  }
+
+  function notifySupported() { return typeof window !== 'undefined' && 'Notification' in window; }
+
+  /** إشعار واحد في اليوم: لما يكون فات أول نصيب ومفيش قراءة النهاردة */
+  function maybeDailyNotify(w) {
+    if (!settings.remind || !notifySupported()) return;
+    if (Notification.permission !== 'granted') return;
+    if (settings.lastNotify === dayKeyOf(new Date())) return;
+    if (dayCounted(dayKeyOf(new Date()))) return;
+    var t = w && w.times ? w.times.fajr : null;
+    var mins = t != null ? t : 5 * 60;
+    var nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    if (nowMin < mins) return;
+    try {
+      new Notification('ورد النهاردة مستنيك', { body: 'نصيب واحد بس ويفتح لك باقي اليوم — ابدأ من «افتح وردك».', tag: 'ward-daily', dir: 'rtl', lang: 'ar' });
+      settings.lastNotify = dayKeyOf(new Date());
+      saveSettings();
+    } catch (e) {}
   }
 
   /* ---------------- helpers ---------------- */
@@ -497,6 +559,7 @@
     else if (lockedIdx >= 0) sub = 'نصيب ' + PRAYERS[lockedIdx].label + ' هيفتح ' + fmtT(w.times[PRAYERS[lockedIdx].key]);
     else sub = 'كل الأنصبة مفتوحة';
     $('#heroSub').textContent = sub;
+    paintStreak();
 
     var ringC = 2 * Math.PI * 18;
     $('#ringFg').style.strokeDasharray = ringC;
@@ -2596,6 +2659,21 @@
     $('#selCity').onchange = function () { settings.city = this.value; saveSettings(); renderTimesPreview(); renderHome(); };
     $('#selMethod').onchange = function () { settings.method = this.value; saveSettings(); renderTimesPreview(); renderHome(); };
     $('#chkOverride').onchange = function () { settings.override = this.checked; saveSettings(); renderHome(); };
+    var cbRemind = $('#chkRemind');
+    if (cbRemind) cbRemind.onchange = function () {
+      var on = this.checked;
+      if (on && notifySupported() && Notification.permission === 'default') {
+        Notification.requestPermission().then(function (perm) {
+          if (perm !== 'granted') { toast('الإشعارات مقفولة من إعدادات المتصفح'); settings.remind = false; saveSettings(); paintStreak(); return; }
+          settings.remind = true; saveSettings(); paintStreak(); toast('هنفكّرك كل يوم لو لسه ما قرأتش');
+          maybeDailyNotify(activeWard());
+        });
+        return;
+      }
+      if (on && !notifySupported()) { toast('المتصفح ده مش بيدعم الإشعارات'); this.checked = false; return; }
+      settings.remind = on; saveSettings(); paintStreak();
+      if (on) { toast('هنفكّرك كل يوم لو لسه ما قرأتش'); maybeDailyNotify(activeWard()); }
+    };
 
     $('#btnCloseReader').onclick = closeReader;
     $('#btnFull').onclick = function () {
@@ -2885,6 +2963,7 @@
       if (pd) { location.hash = '#/day/' + dayKeyOf(pd); }
       route();
       applyEntry();
+      try { maybeDailyNotify(activeWard()); } catch (e) {}
       setInterval(function () {
         if (!document.hidden && !$('#reader').hidden === false) { /* keep light */ }
       }, 60000);

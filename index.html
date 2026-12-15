@@ -25,7 +25,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/AmiriQuran-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IBMPlexSansArabic-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/app.css?v=103">
+<link rel="stylesheet" href="assets/app.css?v=104">
 </head>
 <body data-entry="ward">
 
@@ -71,6 +71,17 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="card streak" id="streakCard">
+      <div class="teaser-text">
+        <h4><span id="streakTitle">سلسلة ٠ يوم</span></h4>
+        <p id="streakSub">اقرأ نصيب واحد كل يوم والسلسلة تزيد.</p>
+      </div>
+      <label class="field switch streak-sw">
+        <span>فكّرني كل يوم<small>إشعار واحد في اليوم لو لسه ما قرأتش</small></span>
+        <input type="checkbox" id="chkRemind">
+      </label>
     </div>
 
     <button class="juz-pick" id="juzPickCard">
@@ -379,8 +390,8 @@
 
 <script src="assets/config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="assets/prayer.js?v=103"></script>
-<script src="assets/app.js?v=103"></script>
+<script src="assets/prayer.js?v=104"></script>
+<script src="assets/app.js?v=104"></script>
 <script src="assets/analytics.js?v=2" defer></script>
 <script>window.APP_ANALYTICS={app:"ward",url:"https://shmxwqxejeuyitvfuoie.supabase.co",key:"sb_publishable_-yzynuWK0hpFarHsn02IjA_tfyJABJf"};</script>
 <script src="assets/analytics-sessions.js?v=5" defer></script>
