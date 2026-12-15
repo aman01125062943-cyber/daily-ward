@@ -192,29 +192,75 @@
     if (!k || !k.on) return null;
     var days = Math.max(1, Math.min(365, parseInt(k.days, 10) || 30));
     var start = k.start ? keyToDate(k.start) : startOfDay(new Date());
-    return { days: days, start: start, perDay: 30 / days };
+    return { days: days, start: start };
   }
 
-  function khatmaStatus() {
+  var GA = null;
+  function globalAyahs() {
+    if (GA) return GA;
+    GA = [];
+    for (var j = 1; j <= 30; j++) GA = GA.concat(ayahList(INDEX.juzs[j - 1].from, INDEX.juzs[j - 1].to));
+    return GA;
+  }
+
+  /** نصيب اليوم حسب الخطة: من الآية كذا لكذا (توزيع متساوي على عدد آيات القرآن) */
+  function khatmaSpanFor(date) {
     var p = khatmaPlan();
     if (!p) return null;
-    var today = startOfDay(new Date());
-    var elapsed = Math.round((today.getTime() - p.start.getTime()) / 86400000);
-    if (elapsed < 0) elapsed = 0;
-    var from = Math.min(30, Math.floor(elapsed * p.perDay) + 1);
-    var to = Math.min(30, Math.max(from, Math.floor((elapsed + 1) * p.perDay)));
-    var doneJuz = Math.min(30, elapsed * p.perDay);
+    var elapsed = Math.round((startOfDay(date).getTime() - p.start.getTime()) / 86400000);
+    if (elapsed < 0 || elapsed >= p.days) return null;
+    var ga = globalAyahs(), N = ga.length, per = N / p.days;
+    var a = Math.floor(elapsed * per), b = Math.min(N - 1, Math.max(a, Math.floor((elapsed + 1) * per) - 1));
     return {
-      days: p.days, perDay: p.perDay, elapsed: elapsed, dayNo: elapsed + 1, from: from, to: to,
-      doneJuz: doneJuz, percent: Math.round(doneJuz / 30 * 100),
-      khatmas: Math.floor(elapsed / p.days),
-      remainingDays: Math.max(0, p.days - elapsed)
+      days: p.days, elapsed: elapsed, dayNo: elapsed + 1,
+      ayahFrom: ga[a], ayahTo: ga[b],
+      from: juzOfAyah(ga[a]), to: juzOfAyah(ga[b])
     };
   }
 
-  function khatmaLabel(st) {
-    return st.from === st.to ? ('الجزء ' + JUZ_NAMES[st.from - 1]) : ('الجزء ' + JUZ_NAMES[st.from - 1] + ' و' + JUZ_NAMES[st.to - 1]);
+  function daySpan(date) {
+    var st = khatmaSpanFor(date);
+    if (st) return st;
+    var j = juzForDate(date), jz = INDEX.juzs[j - 1];
+    return { days: 30, elapsed: 0, dayNo: 0, ayahFrom: jz.from, ayahTo: jz.to, from: j, to: j, plain: true };
   }
+
+  function dayPortions(date) {
+    var sp = daySpan(date);
+    if (sp.plain) return portionsOf(sp.from);
+    var list = ayahList(sp.ayahFrom, sp.ayahTo), n = list.length, out = [];
+    var A = INDEX.juzs[sp.from - 1], B = INDEX.juzs[sp.to - 1];
+    var pg1 = A.p1, pg2 = B.p2;
+    for (var i = 0; i < 5; i++) {
+      var a = Math.floor(i * n / 5), b = Math.max(a, Math.floor((i + 1) * n / 5) - 1);
+      out.push({
+        prayer: (PRAYERS[i] || {}).key || ('p' + i), from: list[a], to: list[b],
+        p1: pg1 + Math.round(i * (pg2 - pg1) / 5),
+        p2: pg1 + Math.round((i + 1) * (pg2 - pg1) / 5)
+      });
+    }
+    return out;
+  }
+
+  function dayLabel(sp) {
+    return sp.from === sp.to ? ('الجزء ' + arNum(sp.from)) : ('الجزء ' + arNum(sp.from) + '–' + arNum(sp.to));
+  }
+
+  function khatmaStatus() {
+    var st = khatmaSpanFor(new Date());
+    if (!st) return null;
+    var dk = dayKeyOf(new Date()), done = 0;
+    for (var i = 0; i < 5; i++) if (portionDone(st.from, i, dk)) done++;
+    var doneUnits = st.elapsed * 5 + done, totalUnits = st.days * 5;
+    return {
+      days: st.days, dayNo: st.dayNo, from: st.from, to: st.to,
+      doneToday: done, percent: Math.min(100, Math.round(doneUnits / totalUnits * 100)),
+      khatmas: Math.floor(st.elapsed / st.days),
+      remainingDays: Math.max(0, st.days - st.elapsed)
+    };
+  }
+
+  function khatmaLabel(st) { return dayLabel(st); }
 
   function paintKhatmaCard() {
     var hero = document.getElementById('hero');
@@ -293,7 +339,8 @@
   function renderHome() {
     var w = VIEW_DAY ? wardFor(VIEW_DAY) : activeWard();
     var dayKey = dayKeyOf(w.date);
-    var cycleJuz = juzForDate(w.date);
+    var sp0 = daySpan(w.date);
+    var cycleJuz = sp0.from;
     var mj = manualJuz();
     var juz = mj || cycleJuz;
     var jd = INDEX.juzs[juz - 1];
@@ -307,9 +354,9 @@
     $('#todayLine').textContent = fmtLong.format(today) + (fmtHijri ? ' · ' + fmtHijri.format(today) : '');
 
     paintKhatmaCard();
-    $('#heroJuz').textContent = 'الجزء ' + JUZ_NAMES[cycleJuz - 1];
+    $('#heroJuz').textContent = dayLabel(sp0);
     $('#heroDay').textContent = fmtLong.format(w.date);
-    $('#heroHizb').textContent = 'الحزب ' + arNum(cycleJuz * 2 - 1) + '–' + arNum(cycleJuz * 2);
+    $('#heroHizb').textContent = 'الحزب ' + arNum(sp0.from * 2 - 1) + '–' + arNum(sp0.to * 2);
     $('#heroImg').style.backgroundImage = 'url("' + imageFor(cycleJuz) + '")';
 
     var doneCount = 0;
@@ -322,7 +369,7 @@
     var sub;
     if (doneCount === 5) sub = 'تمّ الجزء ' + JUZ_NAMES[cycleJuz - 1] + ' كامل. تقبّل الله.';
     else if (nx >= 0) {
-      var pp = portionsOf(cycleJuz)[nx];
+      var pp = dayPortions(w.date)[nx];
       sub = 'نصيب ' + PRAYERS[nx].label + ' · ' + ayahRangeLabel(pp.from, pp.to) + ' · صفحة ' + arNum(pp.p1) + ' إلى ' + arNum(pp.p2);
     }
     else if (lockedIdx >= 0) sub = 'نصيب ' + PRAYERS[lockedIdx].label + ' هيفتح ' + fmtT(w.times[PRAYERS[lockedIdx].key]);
@@ -364,7 +411,7 @@
     var host = $('#portions');
     host.innerHTML = '';
     PRAYERS.forEach(function (pr, idx) {
-      var p = portionsOf(juz)[idx];
+      var p = dayPortions(w.date)[idx];
       var done = portionDone(juz, idx, dayKey);
       var open = portionUnlocked(idx, w.times, w.date);
       var state = done ? 'تم' : (open ? 'مفتوح' : 'مقفول');
@@ -1730,10 +1777,21 @@
     });
   }
 
+  function ayahTextsSpan(sp) {
+    var js = [];
+    for (var j = sp.from; j <= sp.to; j++) js.push(j);
+    return Promise.all(js.map(function (j) { return loadTanzil(j).catch(function () { return null; }); }))
+      .then(function (maps) {
+        var map = {};
+        maps.forEach(function (m) { if (m) Object.keys(m).forEach(function (k) { map[k] = m[k]; }); });
+        return map;
+      });
+  }
+
   function dayShare(date) {
     var url = location.origin + location.pathname + '?d=' + dayKeyOf(date);
-    var j = juzForDate(date);
-    var txt = 'ورد يوم ' + dayKeyOf(date) + ' — الجزء ' + arNum(j);
+    var j = daySpan(date).from;
+    var txt = 'ورد يوم ' + dayKeyOf(date) + ' — ' + dayLabel(daySpan(date));
     if (navigator.share) { navigator.share({ title: 'الورد اليومي', text: txt, url: url }).catch(function () {}); return; }
     if (navigator.clipboard) { navigator.clipboard.writeText(url).then(function () { toast('اتنسخ لينك الورد على جهازك'); }).catch(function () { toast(url, 5000); }); return; }
     toast(url, 5000);
@@ -1776,7 +1834,7 @@
 
   function dayAudioToggle(date) {
     if (DAY.playing) { dayAudioStop(); return; }
-    var j = juzForDate(date);
+    var j = daySpan(date).from;
     var jz = INDEX.juzs[j - 1];
     var list = [];
     jz.portions.forEach(function (p) { list = list.concat(ayahList(p.from, p.to)); });
@@ -1878,8 +1936,9 @@
     window.scrollTo(0, 0);
     dayAudioStop();
 
-    var j = juzForDate(date);
+    var j = daySpan(date).from;
     var jz = INDEX.juzs[j - 1];
+    var spD = daySpan(date);
     var hij = '';
     try { hij = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(date); } catch (e) {}
     var greg = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
@@ -1889,7 +1948,7 @@
         '<div class="day-top"><div class="day-h">' + greg + (hij ? ' · ' + hij : '') + '</div>' +
           '<button class="day-theme" type="button" data-theme-toggle aria-label="تبديل الوضع">\u{1F319}</button>' +
           '<a class="day-search" href="#/search" aria-label="بحث">\u{1F50D}</a></div>' +
-        '<div class="day-j">الجزء ' + JUZ_NAMES[j - 1] + '</div>' +
+        '<div class="day-j">' + dayLabel(spD) + '</div>' +
         '<div class="day-btns">' +
           '<button id="dayListen" class="day-b" type="button">🔊 استمع للورد</button>' +
           '<button id="dayRead" class="day-b alt" type="button">📖 اقرأ الورد</button>' +
@@ -1905,11 +1964,11 @@
     var dt = document.querySelector('#view-day .day-theme');
     if (dt) dt.onclick = toggleTheme;
 
-    return ayahTexts(j).then(function (map) {
+    return ayahTextsSpan(spD).then(function (map) {
       var body = document.getElementById('dayBody');
       if (!body) return;
       var html = '';
-      jz.portions.forEach(function (p, i) {
+      dayPortions(date).forEach(function (p, i) {
         var nm = (PRAYERS[i] || {}).name || p.prayer;
         var tmv = timesFor(date)[(PRAYERS[i] || {}).key];
         var tms = (tmv == null || tmv === '') ? '' : fmtT(tmv);
