@@ -389,8 +389,15 @@
     }
     wakeAcquire();
   }
+  /* اليوم اللي الصفحة اترسمت بيه — لو التاب قعد مفتوح ليوم تاني بنعيد التحميل */
+  window.__wardLoadedDay = dayKeyOf(new Date());
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && wake.want) wakeAcquire();
+    if (document.visibilityState !== 'visible') return;
+    /* اليوم اتغيّر والتاب كان مفتوح؟ نعيد التحميل عشان ورد النهاردة */
+    try {
+      if (dayKeyOf(new Date()) !== window.__wardLoadedDay) { location.reload(); return; }
+    } catch (e) {}
+    if (wake.want) wakeAcquire();
   });
 
   function openReader(juz, portion, wardDate) {
