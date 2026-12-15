@@ -526,6 +526,34 @@ html[data-theme="dark"] .speed-grid button.on{border-color:rgba(210,167,92,.75);
 .day-ay{display:block;margin:0 0 8px;padding:2px 5px;border-radius:10px;font-family:'Scheherazade New','Amiri Quran','Amiri',serif;font-size:22px;line-height:2.0;color:var(--ink);transition:background .2s ease,box-shadow .2s ease}
 .day-ay.playing{background:rgba(195,154,78,.22);box-shadow:0 0 0 3px rgba(195,154,78,.16)}
 
+/* ===== خطة الختم ===== */
+.khatma-card{background:linear-gradient(160deg,var(--paper),var(--gold-3));border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;margin:12px 12px 0;box-shadow:var(--shadow)}
+.kc-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.kc-t{font-family:'Amiri',serif;font-weight:700;font-size:16px;color:var(--green)}
+.kc-edit{font-size:12.5px;color:var(--green-3);text-decoration:none;border-bottom:1px dashed var(--line);padding-bottom:1px}
+.kc-main{font-size:14px;color:var(--ink-soft);margin-top:8px;line-height:1.8}
+.kc-main b{color:var(--ink);font-weight:700}
+.kc-bar{height:9px;border-radius:6px;background:rgba(18,35,28,.10);margin:10px 0 8px;overflow:hidden}
+.kc-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--gold),var(--green-3))}
+.kc-foot{font-size:12px;color:var(--muted)}
+.khatma-wrap{max-width:620px;margin:0 auto;padding:18px 14px calc(120px + var(--sab))}
+.k-title{font-family:'Amiri',serif;font-size:24px;color:var(--green);text-align:center;margin:6px 0 4px}
+.k-sub{text-align:center;color:var(--muted);font-size:13px;line-height:1.9;margin:0 0 16px}
+.k-group{margin-bottom:16px}
+.k-gh{font-size:12.5px;font-weight:700;color:var(--gold);margin-bottom:8px}
+.k-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kopt{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);padding:14px 10px;font-size:15px;font-weight:600;color:var(--ink);box-shadow:var(--shadow)}
+.kopt.active{background:var(--green);color:var(--gold-3);border-color:var(--green)}
+.k-custom{display:flex;gap:10px}
+.k-custom input{flex:1;padding:13px 14px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--paper);color:var(--ink);font-family:inherit;font-size:16px}
+.k-apply{background:var(--green);color:var(--gold-3);border-radius:var(--r-md);padding:0 22px;font-weight:700;font-size:15px}
+.k-now{background:var(--gold-3);border-radius:var(--r-md);padding:12px 14px;font-size:13.5px;color:var(--ink-soft);line-height:1.9;margin-bottom:12px}
+.k-stop{width:100%;background:transparent;border:1px dashed var(--line);border-radius:var(--r-md);padding:13px;color:#B4553F;font-weight:600}
+html[data-theme="dark"] .khatma-card{background:linear-gradient(160deg,#15231D,#1B2A24)}
+html[data-theme="dark"] .kc-t{color:#EBD3A2}
+html[data-theme="dark"] .k-title{color:#EBD3A2}
+html[data-theme="dark"] .kopt.active{background:#17594A;color:#F3E8D2}
+html[data-theme="dark"] .k-now{background:#1B2A24;color:#C9D3CB}
 /* ===== البحث ===== */
 .day-search{position:absolute;right:0;top:0;width:38px;height:38px;border-radius:50%;background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow);font-size:16px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
 .search-wrap{max-width:620px;margin:0 auto;padding:14px 10px calc(120px + var(--sab))}

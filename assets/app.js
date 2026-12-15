@@ -12,7 +12,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, immersive: false, clipHint: false }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -186,6 +186,110 @@
   function imageFor(juz) { return 'img/ward-' + pad(((juz - 1) % 10) + 1, 2) + '.jpg'; }
 
   /* ---------------- home ---------------- */
+  /* ---------------- خطة الختم ---------------- */
+  function khatmaPlan() {
+    var k = settings.khatma;
+    if (!k || !k.on) return null;
+    var days = Math.max(1, Math.min(365, parseInt(k.days, 10) || 30));
+    var start = k.start ? keyToDate(k.start) : startOfDay(new Date());
+    return { days: days, start: start, perDay: 30 / days };
+  }
+
+  function khatmaStatus() {
+    var p = khatmaPlan();
+    if (!p) return null;
+    var today = startOfDay(new Date());
+    var elapsed = Math.round((today.getTime() - p.start.getTime()) / 86400000);
+    if (elapsed < 0) elapsed = 0;
+    var from = Math.min(30, Math.floor(elapsed * p.perDay) + 1);
+    var to = Math.min(30, Math.max(from, Math.floor((elapsed + 1) * p.perDay)));
+    var doneJuz = Math.min(30, elapsed * p.perDay);
+    return {
+      days: p.days, perDay: p.perDay, elapsed: elapsed, dayNo: elapsed + 1, from: from, to: to,
+      doneJuz: doneJuz, percent: Math.round(doneJuz / 30 * 100),
+      khatmas: Math.floor(elapsed / p.days),
+      remainingDays: Math.max(0, p.days - elapsed)
+    };
+  }
+
+  function khatmaLabel(st) {
+    return st.from === st.to ? ('الجزء ' + JUZ_NAMES[st.from - 1]) : ('الجزء ' + JUZ_NAMES[st.from - 1] + ' و' + JUZ_NAMES[st.to - 1]);
+  }
+
+  function paintKhatmaCard() {
+    var hero = document.getElementById('hero');
+    if (!hero || !hero.parentNode) return;
+    var old = document.getElementById('khatmaCard');
+    if (old) old.parentNode.removeChild(old);
+    var st = khatmaStatus();
+    var card = document.createElement('div');
+    card.id = 'khatmaCard';
+    card.className = 'khatma-card';
+    if (!st) {
+      card.innerHTML = '<div class="kc-top"><span class="kc-t">خطة الختم</span><a class="kc-edit" href="#/khatma">اختار خطة</a></div>' +
+        '<div class="kc-main">حدد مدة تختم فيها القرآن، والتطبيق يوزّع الأجزاء عليك كل يوم.</div>';
+    } else {
+      card.innerHTML = '<div class="kc-top"><span class="kc-t">خطة الختم · ' + arNum(st.days) + ' يوم</span><a class="kc-edit" href="#/khatma">تغيير</a></div>' +
+        '<div class="kc-main">النهاردة (' + arNum(st.dayNo) + '/' + arNum(st.days) + '): <b>' + khatmaLabel(st) + '</b></div>' +
+        '<div class="kc-bar"><i style="width:' + Math.max(2, st.percent) + '%"></i></div>' +
+        '<div class="kc-foot">خلصت ' + arNum(st.percent) + '٪ · فاضل ' + arNum(st.remainingDays) + ' يوم · ' + arNum(st.khatmas) + ' ختمة كاملة</div>';
+    }
+    hero.parentNode.insertBefore(card, hero);
+  }
+
+  function openKhatmaView() {
+    var host = document.getElementById('view-khatma');
+    if (!host) {
+      host = document.createElement('section');
+      host.id = 'view-khatma'; host.className = 'view';
+      document.body.appendChild(host);
+    }
+    ['view-home', 'view-adhkar', 'view-stats', 'view-dhikr', 'view-day', 'view-search'].forEach(function (id) {
+      var el = document.getElementById(id); if (el) el.hidden = true;
+    });
+    host.hidden = false;
+    window.scrollTo(0, 0);
+    var st = khatmaStatus();
+    var cur = settings.khatma && settings.khatma.on ? (settings.khatma.preset || '') : '';
+    var opt = function (val, label) {
+      return '<button class="kopt' + (cur === val ? ' active' : '') + '" data-preset="' + val + '">' + label + '</button>';
+    };
+    host.innerHTML = '<div class="khatma-wrap">' +
+      '<h2 class="k-title">خطة الختم</h2>' +
+      '<p class="k-sub">اختار المدة اللي عايز تختم فيها القرآن — التطبيق هيوزّع الـ٣٠ جزء عليك بالتساوي.</p>' +
+      '<div class="k-group"><div class="k-gh">أيام</div><div class="k-opts">' +
+        opt('15d', '١٥ يوم') + opt('20d', '٢٠ يوم') + opt('30d', '٣٠ يوم') + opt('60d', '٦٠ يوم') +
+      '</div></div>' +
+      '<div class="k-group"><div class="k-gh">في الشهر</div><div class="k-opts">' +
+        opt('1m', 'مرة في الشهر') + opt('2m', 'مرتين في الشهر') + opt('3m', '٣ مرات في الشهر') +
+      '</div></div>' +
+      '<div class="k-group"><div class="k-gh">مخصص</div><div class="k-custom">' +
+        '<input id="kDays" type="number" inputmode="numeric" min="1" max="365" placeholder="عدد الأيام">' +
+        '<button id="kApply" class="k-apply">ابدأ</button></div></div>' +
+      (st ? '<div class="k-now">خطتك الحالية: <b>' + arNum(st.days) + ' يوم</b> · بدأت ' + dayKeyOf(khatmaPlan().start) +
+        ' · النهاردة ' + khatmaLabel(st) + '</div><button id="kStop" class="k-stop">إيقاف الخطة</button>' : '') +
+      '</div>';
+    var set = function (days, preset) {
+      settings.khatma = { on: true, days: days, start: dayKeyOf(startOfDay(new Date())), preset: preset };
+      saveSettings(); renderHome(); openKhatmaView();
+    };
+    Array.prototype.forEach.call(host.querySelectorAll('.kopt'), function (b) {
+      b.onclick = function () {
+        var v = b.getAttribute('data-preset');
+        var d = v === '1m' ? 30 : v === '2m' ? 15 : v === '3m' ? 10 : parseInt(v, 10);
+        set(d, v);
+      };
+    });
+    var ap = document.getElementById('kApply');
+    if (ap) ap.onclick = function () {
+      var n = parseInt(document.getElementById('kDays').value, 10);
+      if (!n || n < 1 || n > 365) { toast('اكتب عدد أيام بين ١ و٣٦٥'); return; }
+      set(n, 'custom');
+    };
+    var stp = document.getElementById('kStop');
+    if (stp) stp.onclick = function () { settings.khatma = null; saveSettings(); renderHome(); openKhatmaView(); };
+  }
+
   function renderHome() {
     var w = VIEW_DAY ? wardFor(VIEW_DAY) : activeWard();
     var dayKey = dayKeyOf(w.date);
@@ -202,6 +306,7 @@
     } catch (e) {}
     $('#todayLine').textContent = fmtLong.format(today) + (fmtHijri ? ' · ' + fmtHijri.format(today) : '');
 
+    paintKhatmaCard();
     $('#heroJuz').textContent = 'الجزء ' + JUZ_NAMES[cycleJuz - 1];
     $('#heroDay').textContent = fmtLong.format(w.date);
     $('#heroHizb').textContent = 'الحزب ' + arNum(cycleJuz * 2 - 1) + '–' + arNum(cycleJuz * 2);
@@ -2026,6 +2131,7 @@
     }
     if (parts[0] === 'plan') { openPlanView(); setNavActive('#/home'); return; }
     if (parts[0] === 'search') { openSearchView(''); setNavActive('#/home'); return; }
+    if (parts[0] === 'khatma') { openKhatmaView(); setNavActive('#/home'); return; }
     if (parts[0] === 'day' && parts[1]) {
       var dd = keyToDate(parts[1]);
       if (!isNaN(dd.getTime())) { openDayView(dd); setNavActive('#/home'); return; }
