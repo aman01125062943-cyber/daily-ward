@@ -1722,6 +1722,83 @@
     $('#juzSheet').hidden = false;
   }
 
+  /* ---------------- ورقة التنقّل: جزء / سورة / صفحة ---------------- */
+  var NAV_TAB = 'juz';
+
+  function openNavSheet() {
+    var sh = $('#navSheet'); if (!sh) return;
+    sh.hidden = false;
+    paintNavTab(NAV_TAB || 'juz');
+  }
+
+  function paintNavTab(t) {
+    NAV_TAB = t;
+    $$('#navTabs .nav-tab').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-nt') === t);
+    });
+    var j = $('#navJuz'), s = $('#navSurah'), p = $('#navPage');
+    if (j) j.hidden = t !== 'juz';
+    if (s) s.hidden = t !== 'surah';
+    if (p) p.hidden = t !== 'page';
+    if (t === 'juz') renderNavJuz();
+    if (t === 'surah') { var q = $('#navSurahQ'); renderNavSurah(q ? q.value : ''); }
+  }
+
+  function renderNavJuz() {
+    var host = $('#navJuzGrid'); if (!host) return;
+    host.innerHTML = '';
+    var cur = R.juz || manualJuz() || 1;
+    for (var n = 1; n <= 30; n++) {
+      (function (num) {
+        var b = document.createElement('button');
+        b.className = 'juz-cell' + (num === cur ? ' on' : '');
+        b.innerHTML = '<span class="jc-num">' + arNum(num) + '</span><span class="jc-hizb">' + (JUZ_NAMES[num - 1] || '') + '</span>';
+        b.onclick = function () { navGoJuz(num); };
+        host.appendChild(b);
+      })(n);
+    }
+  }
+
+  function navGoJuz(num) {
+    var j = INDEX.juzs[num - 1];
+    if (!j || !j.from) return;
+    $('#navSheet').hidden = true;
+    openAtAyah(j.from);
+    toast('الجزء ' + JUZ_NAMES[num - 1]);
+  }
+
+  function renderNavSurah(q) {
+    var host = $('#navSurahList'); if (!host) return;
+    host.innerHTML = '';
+    var nq = normAr(q || '').trim();
+    (INDEX.surahs || []).forEach(function (s) {
+      var nm = suraName(s.n);
+      var hit = !nq || normAr(nm).indexOf(nq) >= 0 || String(s.n) === nq || normAr(arNum(s.n)).indexOf(nq) === 0;
+      if (!hit) return;
+      var b = document.createElement('button');
+      var isCur = !!(R.ayahs && R.ayahs[0] && (+String(R.ayahs[0]).split(':')[0]) === s.n);
+      b.className = 'nav-row' + (isCur ? ' on' : '');
+      b.innerHTML = '<span class="nr-n">' + arNum(s.n) + '</span><span class="nr-t">' + nm + '</span><span class="nr-m">' + arNum(s.count) + ' آية</span>';
+      b.onclick = function () {
+        $('#navSheet').hidden = true;
+        openAtAyah(s.n + ':1');
+        toast('سورة ' + nm);
+      };
+      host.appendChild(b);
+    });
+  }
+
+  function navGoPage(v) {
+    var p = parseInt(v, 10);
+    if (!(p >= 1 && p <= 604)) { toast('رقم الصفحة من ١ لـ٦٠٤'); return; }
+    var key = null;
+    if (PAGE_MAP) { for (var k in PAGE_MAP) { if (PAGE_MAP[k] === p) { key = k; break; } } }
+    if (!key) { toast('مش لاقي الصفحة دي'); return; }
+    $('#navSheet').hidden = true;
+    openAtAyah(key, p);
+    toast('صفحة ' + arNum(p));
+  }
+
   function paintModeSheet() {
     $$('#modeList button').forEach(function (b) {
       b.classList.toggle('on', b.getAttribute('data-mode') === readMode());
@@ -3470,6 +3547,17 @@
     document.querySelectorAll('#backupSheet,#timesSheet').forEach(function (sh) {
       sh.addEventListener('click', function (e) { if (e.target === sh) sh.hidden = true; });
     });
+    var navBtn = $('#btnNav'); if (navBtn) navBtn.onclick = openNavSheet;
+    $$('#navTabs .nav-tab').forEach(function (b) {
+      b.onclick = function () { paintNavTab(b.getAttribute('data-nt')); };
+    });
+    var navCloseBtn = $('#navClose'); if (navCloseBtn) navCloseBtn.onclick = function () { $('#navSheet').hidden = true; };
+    var navSheetEl = $('#navSheet');
+    if (navSheetEl) navSheetEl.onclick = function (e) { if (e.target === navSheetEl) navSheetEl.hidden = true; };
+    var navQ = $('#navSurahQ'); if (navQ) navQ.oninput = function () { renderNavSurah(this.value); };
+    var navPageGoBtn = $('#navPageGo'); if (navPageGoBtn) navPageGoBtn.onclick = function () { navGoPage($('#navPageNum').value); };
+    var navPageNumEl = $('#navPageNum');
+    if (navPageNumEl) navPageNumEl.onkeydown = function (e) { if (e.key === 'Enter') navGoPage(this.value); };
     var moreBtn = $('#btnMore');
     if (moreBtn) moreBtn.onclick = function () {
       var sh = $('#readerMoreSheet'); if (sh) sh.hidden = false;
