@@ -1035,7 +1035,7 @@
         for (var q = 0; q < R.pages.length; q++) if (R.pages[q].p === opts.startPage) { si = q; break; }
         if (si > 0) { R.idx = si; R.maxIdx = Math.max(R.maxIdx || 0, si); }
       }
-      if (readMode() === 'follow') setFollowLayout(true);
+      if (isScrollLayout()) setFollowLayout(true);
       else renderPage('next');
       updateReaderChrome();
       saveLastPos();
@@ -1148,6 +1148,14 @@
   }
 
   function renderPage(dir, animate) {
+    if (isScrollLayout()) {
+      var sw = $('#mushafWrap');
+      if (sw) {
+        var dy = (dir === 'prev' ? -1 : 1) * Math.round(sw.clientHeight * 0.88);
+        try { sw.scrollBy({ top: dy, behavior: 'smooth' }); } catch (e) { sw.scrollTop += dy; }
+      }
+      return;
+    }
     var pg = R.pages[R.idx];
     if (!pg) return;
     var stage = $('#mushafStage');
@@ -1179,6 +1187,16 @@
       fitPage(page);
     });
     stage.style.height = (R.pages.length * (h + 12)) + 'px';
+  }
+
+  function scrollAyahIntoView(k) {
+    var wrap = $('#mushafWrap');
+    var el = k ? wordsOf(k)[0] : null;
+    if (!wrap || !el) return;
+    var wr = wrap.getBoundingClientRect(), r = el.getBoundingClientRect();
+    if (r.top >= wr.top + 20 && r.bottom <= wr.bottom - 20) return;
+    try { wrap.scrollTo({ top: wrap.scrollTop + (r.top - wr.top) - wr.height * 0.25, behavior: 'smooth' }); }
+    catch (e) { wrap.scrollTop = wrap.scrollTop + (r.top - wr.top) - wr.height * 0.25; }
   }
 
   function centerWord(el) {
@@ -1561,7 +1579,7 @@
     var paEl = $('#playerAyah'); if (paEl) paEl.textContent = 'آية ' + arNum(+k.split(':')[1]);
     if (settings.translate) renderTranslation(k);
     /* jump to the page that holds this ayah */
-    if (readMode() === 'follow') { buildPlan(k); paintWord(0); return; }
+    if (isScrollLayout()) { buildPlan(k); paintWord(0); if (readMode() === 'scroll') scrollAyahIntoView(k); return; }
     for (var i = 0; i < R.pages.length; i++) {
       var has = R.pages[i].lines.some(function (l) {
         return l.kind === 'text' && l.tokens.some(function (t) { return t.v === k; });
@@ -1577,9 +1595,11 @@
     recite: { label: 'تلاوة بالصوت', desc: 'الشيخ بيقرا والكلمة بتنوّر معاه', audio: true },
     follow: { label: 'تلاوة + تمرير تلقائي', desc: 'الصفحة بتطلع لفوق لوحدها والكلمة في نص الشاشة', audio: true },
     silent: { label: 'تظليل صامت', desc: 'من غير صوت، بسرعة قراءة هادية', audio: false },
+    scroll: { label: 'تمرير حر بين الصفحات', desc: 'اسحب لأي صفحة قبل أو بعد، والتظليل بيمشي مع صفحته', audio: true },
     mushaf: { label: 'وضع المصحف', desc: 'تقليب بالسحب، من غير صوت ولا تظليل', audio: false }
   };
   function readMode() { return MODES[settings.readMode] ? settings.readMode : 'recite'; }
+  function isScrollLayout() { var m = readMode(); return m === 'follow' || m === 'scroll'; }
 
   var WM = { k: null, words: [], i: 0, timer: null, running: false };
 
@@ -1916,15 +1936,15 @@
 
   function applyReadMode(m) {
     if (!MODES[m]) return;
-    var wasFollow = readMode() === 'follow';
+    var wasStacked = isScrollLayout();
     settings.readMode = m;
     saveSettings();
-    if (m !== 'recite' && m !== 'follow') pauseAudio();
+    if (m !== 'recite' && m !== 'follow' && m !== 'scroll') pauseAudio();
     if (m !== 'silent') silentStop();
-    if ((m === 'follow') !== wasFollow) setFollowLayout(m === 'follow');
+    if (isScrollLayout() !== wasStacked) setFollowLayout(isScrollLayout());
     if (m === 'mushaf') { clearHighlights(); toast('وضع المصحف — اسحب لتقليب الصفحة'); }
     else {
-      if (!WM.k || m === 'silent' || m === 'follow') highlightCurrent();
+      if (!WM.k || m === 'silent' || isScrollLayout()) highlightCurrent();
       toast(MODES[m].label + ' — شغّل من الزرار اللي تحت');
     }
   }
@@ -3698,6 +3718,12 @@
     $$('#modeList button').forEach(function (b) {
       b.onclick = function () { applyReadMode(b.getAttribute('data-mode')); $('#modeSheet').hidden = true; };
     });
+    var rdr = $('#reader');
+    if (rdr) rdr.addEventListener('pointerdown', function (e) {
+      if (!rdr.classList.contains('immersive')) return;
+      if (e.target && e.target.closest && e.target.closest('#readerFloat')) return;
+      floatShow(3000);
+    }, true);
     $('#mushafStage').addEventListener('click', onWordTap);
     $('#btnLock').onclick = function () {
       if (suppressLockClick || R.locked) return;
