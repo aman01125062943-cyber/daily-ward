@@ -12,7 +12,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null, cardTheme: 'dark', notified: null, lastPos: null }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null, cardTheme: 'dark', notified: null, lastPos: null, reciter: 'Minshawy_Murattal_128kbps', playRate: 1, repeat: 1 }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -1401,15 +1401,33 @@
   R.playing = false;
   var audioRetry = {};
 
+  var RECITERS = [
+    { name: 'المنشاوي', folder: 'Minshawy_Murattal_128kbps' },
+    { name: 'محمود خليل الحصري', folder: 'Husary_128kbps' },
+    { name: 'عبد الباسط عبد الصمد', folder: 'Abdul_Basit_Murattal_192kbps' },
+    { name: 'ماهر المعيقلي', folder: 'MaherAlMuaiqly128kbps' },
+    { name: 'عبد الرحمن السديس', folder: 'Abdurrahmaan_As-Sudais_192kbps' }
+  ];
+  function reciterFolder() {
+    var f = settings.reciter;
+    for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i].folder === f) return f;
+    return 'Minshawy_Murattal_128kbps';
+  }
+  function reciterName(f) {
+    for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i].folder === (f || reciterFolder())) return RECITERS[i].name;
+    return 'المنشاوي';
+  }
   function ayahUrl(k) {
     var p = k.split(':');
-    return 'https://everyayah.com/data/Minshawy_Murattal_128kbps/' + pad(p[0], 3) + pad(p[1], 3) + '.mp3';
+    return 'https://everyayah.com/data/' + reciterFolder() + '/' + pad(p[0], 3) + pad(p[1], 3) + '.mp3';
   }
 
   function playCurrent() {
     var k = R.ayahs[R.qi];
     if (!k) return;
     audio.src = ayahUrl(k);
+    audio.playbackRate = +settings.playRate || 1;
+    R.repLeft = +settings.repeat || 1;
     fetchSegments(k);
     var pr = audio.play();
     if (pr && pr.catch) pr.catch(function () {});
@@ -1744,6 +1762,13 @@
       if (d.ayahs === undefined) d.ayahs = 0;
       saveLog();
     }
+    /* تكرار الآية: 0 = ∞ */
+    var rep = +settings.repeat || 1;
+    if (rep === 0) { playCurrent(); return; }
+    if (R.repLeft == null) R.repLeft = rep;
+    R.repLeft--;
+    if (R.repLeft > 0) { playCurrent(); return; }
+    R.repLeft = rep;
     if (R.qi < R.ayahs.length - 1) { R.qi++; playCurrent(); }
     else { pauseAudio(); toast('خلص نصيب ' + PRAYERS[R.portion].name); $('#doneBar').hidden = R.locked; }
   });
@@ -3179,6 +3204,91 @@
     };
     $('#juzSheet').addEventListener('click', function (e) { if (e.target === $('#juzSheet')) $('#juzSheet').hidden = true; });
     $('#btnSpeed').onclick = function () { renderSpeedGrid(); $('#speedSheet').hidden = false; };
+    /* ---- ورقة الصوت: القارئ / السرعة / التكرار / أوفلاين ---- */
+    function renderAudioSheet() {
+      var list = $('#reciterList');
+      if (list) {
+        list.innerHTML = '';
+        RECITERS.forEach(function (r) {
+          var b = document.createElement('button');
+          b.className = 'opt-row' + (r.folder === reciterFolder() ? ' on' : '');
+          b.setAttribute('data-folder', r.folder);
+          b.innerHTML = '<span>' + r.name + '</span><span class="tick">\u2713</span>';
+          b.onclick = function () {
+            settings.reciter = r.folder; saveSettings();
+            var lbl = $('#playerReciter'); if (lbl) lbl.textContent = r.name;
+            renderAudioSheet();
+            if (R.playing) playCurrent();
+            toast('القارئ: ' + r.name);
+          };
+          list.appendChild(b);
+        });
+      }
+      $$('#rateSeg button').forEach(function (b) {
+        b.classList.toggle('active', +b.getAttribute('data-rate') === (+settings.playRate || 1));
+        b.onclick = function () {
+          settings.playRate = +b.getAttribute('data-rate'); saveSettings();
+          try { audio.playbackRate = settings.playRate; } catch (e) {}
+          renderAudioSheet();
+        };
+      });
+      $$('#repSeg button').forEach(function (b) {
+        b.classList.toggle('active', +b.getAttribute('data-rep') === (+settings.repeat || 1));
+        b.onclick = function () {
+          settings.repeat = +b.getAttribute('data-rep'); saveSettings();
+          R.repLeft = settings.repeat || 1;
+          renderAudioSheet();
+        };
+      });
+      var msg = $('#offlineMsg');
+      if (msg) msg.textContent = navigator.onLine
+        ? 'النت شغال — الصوت بيتحمّل عند الطلب آية آية، واللي اتسمع بيتخزن لوحده.'
+        : 'النت مقطوع — الصوت متاح أوفلاين للآيات اللي اتخزنت بس. نزّل الجزء وانت على النت.';
+    }
+    function storageNote() {
+      var el = $('#dlNote');
+      if (!el || !navigator.storage || !navigator.storage.estimate) return;
+      navigator.storage.estimate().then(function (e) {
+        el.textContent = 'المستخدم من التخزين: ' + arNum(((e.usage || 0) / 1048576).toFixed(1)) + ' ميجا';
+      }).catch(function () {});
+    }
+    function openAudioSheet() {
+      renderAudioSheet();
+      var sh = $('#audioSheet'); if (sh) sh.hidden = false;
+      storageNote();
+    }
+    function downloadJuz() {
+      if (!R.ayahs || !R.ayahs.length) { toast('افتح نصيب الأول'); return; }
+      if (!navigator.onLine) { toast('محتاج نت عشان التنزيل'); return; }
+      var btn = $('#btnDlJuz'), bar = $('#dlBar'), note = $('#dlNote');
+      if (btn.disabled) return;
+      var i = 0, ok = 0, fail = 0;
+      btn.disabled = true;
+      function step() {
+        if (i >= R.ayahs.length) {
+          btn.disabled = false;
+          note.textContent = 'خلص: ' + arNum(ok) + ' آية اتخزنت' + (fail ? ' · ' + arNum(fail) + ' فشلت' : '');
+          storageNote();
+          return;
+        }
+        var url = ayahUrl(R.ayahs[i]);
+        fetch(url).then(function (r) {
+          if (r.ok) ok++; else fail++;
+        }).catch(function () { fail++; }).then(function () {
+          i++;
+          if (bar) bar.style.width = Math.round(i / R.ayahs.length * 100) + '%';
+          if (note) note.textContent = 'بيحمّل ' + arNum(i) + ' من ' + arNum(R.ayahs.length);
+          step();
+        });
+      }
+      step();
+    }
+    var prEl = $('#playerReciter');
+    if (prEl) { prEl.textContent = reciterName(); prEl.style.cursor = 'pointer'; prEl.onclick = openAudioSheet; }
+    var dlBtn = $('#btnDlJuz'); if (dlBtn) dlBtn.onclick = downloadJuz;
+    var doneBtn = $('#audioDone'); if (doneBtn) doneBtn.onclick = function () { $('#audioSheet').hidden = true; };
+    var shEl = $('#audioSheet'); if (shEl) shEl.onclick = function (e) { if (e.target === shEl) shEl.hidden = true; };
+
     $('#btnCloseSpeed').onclick = function () { $('#speedSheet').hidden = true; };
     $('#speedSheet').addEventListener('click', function (e) { if (e.target === $('#speedSheet')) $('#speedSheet').hidden = true; });
     paintSpeedLabel();

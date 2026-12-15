@@ -688,3 +688,17 @@ body.reading{overflow:hidden}
 .adh.full .adh-count{background:rgba(195,154,78,.20);color:#8a6a2a}
 .adh.full .adh-count::before{content:'✓';display:block;font-size:10px;line-height:1;color:#8a6a2a}
 .adh-note{margin:16px 2px 0;font-size:12px;line-height:1.8;color:var(--muted);background:rgba(13,59,46,.04);border:1px dashed rgba(13,59,46,.16);border-radius:12px;padding:10px 12px}
+
+/* ===== ورقة الصوت ===== */
+.sheet-sub{font-size:12.5px;font-weight:700;color:var(--ink-soft);margin:16px 2px 8px}
+.opt-list{display:grid;gap:6px}
+.opt-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font:inherit;font-size:14px;color:inherit;text-align:right;width:100%}
+.opt-row .tick{margin-inline-start:auto;color:var(--green);font-weight:700;opacity:0}
+.opt-row.on{border-color:rgba(13,59,46,.35);background:rgba(13,59,46,.05)}
+.opt-row.on .tick{opacity:1}
+.offline-box{border:1px dashed rgba(13,59,46,.2);border-radius:14px;padding:12px}
+.offline-box p{font-size:12.5px;line-height:1.8;color:var(--ink-soft);margin-bottom:10px}
+.dl-bar{height:6px;border-radius:99px;background:rgba(13,59,46,.10);overflow:hidden;margin:10px 0 6px}
+.dl-bar div{height:100%;width:0;background:var(--green);transition:width .2s ease}
+.dl-note{font-size:11.5px;color:var(--muted);margin:0}
+#audioDone{margin-top:16px;width:100%}

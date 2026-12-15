@@ -453,9 +453,41 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="assets/prayer.js?v=111"></script>
 <script src="assets/ward-logic.js?v=111"></script>
-<script src="assets/app.js?v=112"></script>
+<script src="assets/app.js?v=113"></script>
 <script src="assets/analytics.js?v=2" defer></script>
 <script>window.APP_ANALYTICS={app:"ward",url:"https://shmxwqxejeuyitvfuoie.supabase.co",key:"sb_publishable_-yzynuWK0hpFarHsn02IjA_tfyJABJf"};</script>
 <script src="assets/analytics-sessions.js?v=5" defer></script>
+
+<div class="sheet" id="audioSheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-grip"></div>
+    <h3>الصوت والتلاوة</h3>
+    <p class="sheet-sub">القارئ</p>
+    <div class="opt-list" id="reciterList"></div>
+    <p class="sheet-sub">السرعة</p>
+    <div class="segmented" id="rateSeg">
+      <button data-rate="0.75">٠٫٧٥×</button>
+      <button data-rate="1">١×</button>
+      <button data-rate="1.25">١٫٢٥×</button>
+    </div>
+    <p class="sheet-sub">تكرار الآية</p>
+    <div class="segmented" id="repSeg">
+      <button data-rep="1">١</button>
+      <button data-rep="2">٢</button>
+      <button data-rep="3">٣</button>
+      <button data-rep="5">٥</button>
+      <button data-rep="0">∞</button>
+    </div>
+    <p class="sheet-sub">أوفلاين</p>
+    <div class="offline-box">
+      <p id="offlineMsg">—</p>
+      <button class="btn ghost" id="btnDlJuz">نزّل الجزء الحالي للاستماع أوفلاين</button>
+      <div class="dl-bar"><div id="dlBar"></div></div>
+      <p class="dl-note" id="dlNote">—</p>
+    </div>
+    <button class="btn" id="audioDone">تم</button>
+  </div>
+</div>
+
 </body>
 </html>
