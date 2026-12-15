@@ -39,33 +39,23 @@
 
   /** السلسلة: أيام متتالية فيها نصيب أو أذكار، بترجع من النهاردة (أو من إمبارح لو النهاردة لسه مفتوح) */
   function streakStats() {
-    var today = startOfDay(new Date());
-    var cur = today;
-    if (!dayCounted(dayKeyOf(cur))) cur = addDays(cur, -1); /* اليوم لسه ما خلصش — مش بنكسر السلسلة */
-    var now = 0, guard = 0;
-    while (dayCounted(dayKeyOf(cur)) && guard++ < 4000) { now++; cur = addDays(cur, -1); }
-    var best = 0, run = 0, keys = Object.keys(log).sort();
-    var prev = null;
-    keys.forEach(function (k) {
-      if (!dayCounted(k)) return;
-      var d = keyToDate(k);
-      if (prev && Math.round((d - prev) / 86400000) === 1) run++; else run = 1;
-      if (run > best) best = run;
-      prev = d;
-    });
-    return { now: now, best: Math.max(best, now), todayDone: dayCounted(dayKeyOf(today)) };
+    var counted = {};
+    Object.keys(log).forEach(function (k) { if (dayCounted(k)) counted[k] = true; });
+    var r = window.WardLogic ? window.WardLogic.streak(counted, dayKeyOf(new Date()), keyToDate) : { current: 0, best: 0, todayDone: false };
+    return { now: r.current, best: r.best, todayDone: r.todayDone };
   }
+
 
   function paintStreak() {
     var el = $('#streakTitle'), sub = $('#streakSub');
     if (!el) return;
     var s = streakStats();
     el.textContent = s.now > 0 ? ('🔥 سلسلة ' + arNum(s.now) + (s.now === 1 ? ' يوم' : ' يوم')) : 'سلسلة ٠ يوم';
-    sub.textContent = s.now === 0
-      ? 'اقرأ نصيب واحد النهاردة والسلسلة تبدأ.'
-      : (s.todayDone
-        ? 'كمّلت النهاردة ✓ · أطول سلسلة: ' + arNum(s.best) + ' يوم'
-        : 'لسه فاضل نصيب النهاردة · أطول سلسلة: ' + arNum(s.best) + ' يوم');
+    sub.textContent = s.todayDone
+      ? ('كمّلت النهاردة ✓ · أطول سلسلة: ' + arNum(s.best) + ' يوم')
+      : (s.now === 0
+        ? 'اقرأ نصيب واحد النهاردة والسلسلة تبدأ.'
+        : ('النهاردة لسه ما اتحسبتش — اقرأ نصيبك · أطول سلسلة: ' + arNum(s.best) + ' يوم'));
     var cb = $('#chkRemind'); if (cb) cb.checked = !!settings.remind;
   }
 
@@ -596,15 +586,29 @@
 
     var today = new Date();
     var fmtLong = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+  var fmtShort = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
     var fmtHijri = null;
     try {
       fmtHijri = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' });
     } catch (e) {}
-    $('#todayLine').textContent = fmtLong.format(today) + (fmtHijri ? ' · ' + fmtHijri.format(today) : '');
+    /* التاريخ فوق بيتبع يوم الورد نفسه (اللي بيفتح عند الفجر)، مش ساعة الجهاز */
+    var wardD = w && w.date ? w.date : today;
+    $('#todayLine').textContent = fmtLong.format(wardD) + (fmtHijri ? ' · ' + fmtHijri.format(wardD) : '');
 
     paintKhatmaCard();
     $('#heroJuz').textContent = dayLabel(sp0);
     $('#heroDay').textContent = fmtLong.format(w.date);
+    /* لو إحنا بعد نص الليل وقبل الفجر: ورد إمبارح لسه شغال — نقولها صريح تحت الكارت */
+    var nowD = new Date();
+    var wardIsPrev = dayKeyOf(w.date) !== dayKeyOf(nowD);
+    var untilEl = $('#heroUntil');
+    if (untilEl) {
+      if (wardIsPrev) {
+        var nf = timesFor(nowD);
+        untilEl.textContent = 'ورد ' + fmtShort.format(w.date) + ' شغال لحد فجر ' + fmtShort.format(nowD) + (nf && nf.fajr != null ? ' (' + fmtT(nf.fajr) + ')' : '');
+        untilEl.hidden = false;
+      } else { untilEl.hidden = true; }
+    }
     $('#heroHizb').textContent = 'الحزب ' + arNum(sp0.from * 2 - 1) + '–' + arNum(sp0.to * 2);
     $('#heroImg').style.backgroundImage = 'url("' + imageFor(cycleJuz) + '")';
 

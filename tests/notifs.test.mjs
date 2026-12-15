@@ -61,3 +61,35 @@ test('لو فاتت صلوات كتير: إشعار واحد بس (آخر نصي
   assert.deepEqual(L.capDue(['night']), ['night']);
   assert.deepEqual(L.capDue([]), []);
 });
+
+/* ---------------- السلسلة ---------------- */
+const D = (k) => { const p = k.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+const counted = (keys) => { const o = {}; keys.forEach(k => o[k] = true); return o; };
+
+test('سلسلة: النهاردة محسوبة ⇒ بتزوّد السلسلة', () => {
+  const r = L.streak(counted(['2026-12-15', '2026-12-14']), '2026-12-15', D);
+  assert.deepEqual(r, { current: 2, best: 2, todayDone: true });
+});
+
+test('سلسلة: النهاردة لسه ما اتحسبتش ⇒ ما بتكسرش وما بتزوّدش', () => {
+  const r = L.streak(counted(['2026-12-14', '2026-12-13']), '2026-12-15', D);
+  assert.deepEqual(r, { current: 2, best: 2, todayDone: false });
+});
+
+test('سلسلة: مفيش قراءة امبارح ⇒ السلسلة صفر حتى لو النهاردة لسه مفتوح', () => {
+  const r = L.streak(counted(['2026-12-10']), '2026-12-15', D);
+  assert.equal(r.current, 0);
+  assert.equal(r.best, 1);
+});
+
+test('سلسلة: يوم ناقص في النص بيقسّم السلسلة', () => {
+  const r = L.streak(counted(['2026-12-15', '2026-12-14', '2026-12-12']), '2026-12-15', D);
+  assert.equal(r.current, 2);
+  assert.equal(r.best, 2);
+});
+
+test('سلسلة: أطول سلسلة ممكن تكون أقدم من الحالية', () => {
+  const r = L.streak(counted(['2026-12-15', '2026-12-01', '2026-11-30', '2026-11-29']), '2026-12-15', D);
+  assert.equal(r.current, 1);
+  assert.equal(r.best, 3);
+});

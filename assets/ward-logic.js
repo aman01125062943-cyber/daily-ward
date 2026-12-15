@@ -60,6 +60,33 @@
     };
   }
 
+  /* ---------------- السلسلة ----------------
+     القاعدة: اليوم بيتحسب لو فيه نصيب متقرّى أو أذكار.
+     السلسلة الحالية = أطول سلسلة متصلة تنتهي بالنهاردة (لو النهاردة محسوب) أو بإمبارح (لو النهاردة لسه ما اتحسبش).
+     يعني النهاردة ما بتكسرش السلسلة قبل ما تخلص، لكن ما بتزوّدهاش قبل ما تقرا. */
+  function streak(counted, todayKey, keyToDate) {
+    var has = function (k) { return !!counted[k]; };
+    var shift = function (k, n) {
+      var d = keyToDate(k);
+      d.setDate(d.getDate() + n);
+      var p = function (x) { return (x < 10 ? '0' : '') + x; };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    };
+    var todayDone = has(todayKey);
+    var cur = todayDone ? todayKey : shift(todayKey, -1);
+    var now = 0, guard = 0;
+    while (has(cur) && guard++ < 4000) { now++; cur = shift(cur, -1); }
+    var keys = Object.keys(counted).filter(has).sort();
+    var best = 0, run = 0, prev = null;
+    keys.forEach(function (k) {
+      var d = keyToDate(k);
+      if (prev && Math.round((d - prev) / 86400000) === 1) run++; else run = 1;
+      if (run > best) best = run;
+      prev = d;
+    });
+    return { current: now, best: Math.max(best, now), todayDone: todayDone };
+  }
+
   /* ---------------- المفضلة ---------------- */
   function favHas(list, key) { return (list || []).some(function (f) { return f.key === key; }); }
 
@@ -89,6 +116,7 @@
     favHas: favHas,
     favToggle: favToggle,
     posSave: posSave,
-    posWorthShowing: posWorthShowing
+    posWorthShowing: posWorthShowing,
+    streak: streak
   };
 });
