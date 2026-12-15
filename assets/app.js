@@ -90,7 +90,8 @@
     var done = {};
     for (var i = 0; i < 5; i++) done[PRAYERS[i].key] = portionDone(juz, i, today);
     var nowMin = Prayer.nowMinutes(city().tz);
-    var due = L.dueNotifs({ times: w.times, nowMin: nowMin, done: done, sent: settings.notified.ids });
+    var adhDone = { morning: adhSetDone('morning'), evening: adhSetDone('evening') };
+    var due = L.dueNotifs({ times: w.times, nowMin: nowMin, done: done, sent: settings.notified.ids, adhkarDone: adhDone });
     /* كل اللي فات بيتسجل إنه اتبعت، بس بنعرض آخر واحد بس + تنبيه نص الليل */
     due.forEach(function (id) { if (L.capDue(due).indexOf(id) < 0) settings.notified.ids.push(id); });
     due = L.capDue(due);
@@ -285,6 +286,90 @@
       return ADHKAR;
     });
   }
+  /* ---------------- أذكار الصباح والمساء ---------------- */
+  var ADHDAY = null, ADH_SET = 'morning';
+  function loadAdhkarDay() {
+    if (ADHDAY) return Promise.resolve(ADHDAY);
+    return loadJSON('data/adhkar-day.json').then(function (d) { ADHDAY = d; return d; });
+  }
+  function adhSetDone(set) {
+    var d = log[dayKeyOf(new Date())];
+    return !!(d && d.adhkarDay && d.adhkarDay[set]);
+  }
+  function openAdhkarDay(set) {
+    if (set === 'morning' || set === 'evening') ADH_SET = set;
+    ['view-home','view-adhkar','view-stats','view-dhikr','view-day','view-plan','view-favs','view-search','view-khatma'].forEach(function (id) {
+      var el = document.getElementById(id); if (el) el.hidden = true;
+    });
+    var host = document.getElementById('view-adhkar-day');
+    if (!host) return;
+    host.hidden = false;
+    window.scrollTo(0, 0);
+    renderAdhkarDay();
+  }
+  function renderAdhkarDay() {
+    loadAdhkarDay().then(function (data) {
+      var items = (data.sets && data.sets[ADH_SET]) || [];
+      var d = dayLog(dayKeyOf(new Date()));
+      var host = document.getElementById('adhDayList');
+      if (!host) return;
+      host.innerHTML = '';
+      var doneCount = 0;
+      items.forEach(function (it) {
+        var k = 'ad-' + it.id;
+        var n = d.adhkar[k] || 0;
+        var full = n >= it.count;
+        if (full) doneCount++;
+        var el = document.createElement('button');
+        el.className = 'adh' + (full ? ' full' : '');
+        el.setAttribute('data-id', it.id);
+        el.setAttribute('data-count', String(n));
+        el.innerHTML =
+          '<span class="adh-text">' + it.text + '</span>' +
+          '<span class="adh-row">' +
+            '<span class="adh-ref">' + (it.ref || '') + '</span>' +
+            '<span class="adh-grade' + (it.grade === 'حسن' ? ' hasan' : '') + '">' + (it.grade || '') + '</span>' +
+            '<span class="adh-count">' + arNum(n) + '<small>من ' + arNum(it.count) + '</small></span>' +
+          '</span>';
+        el.onclick = function () {
+          var cur = d.adhkar[k] || 0;
+          if (cur >= it.count) { d.adhkar[k] = 0; }
+          else { d.adhkar[k] = cur + 1; playClick(); }
+          saveLog();
+          renderAdhkarDay();
+        };
+        host.appendChild(el);
+      });
+      var total = items.length;
+      if (total && doneCount >= total) {
+        d.adhkarDay = d.adhkarDay || {};
+        if (!d.adhkarDay[ADH_SET]) { d.adhkarDay[ADH_SET] = true; saveLog(); }
+      }
+      var bar = document.getElementById('adhDayBar');
+      if (bar) bar.style.width = (total ? Math.round(doneCount / total * 100) : 0) + '%';
+      var sub = document.getElementById('adhDaySub');
+      if (sub) sub.textContent = arNum(doneCount) + ' من ' + arNum(total) + ' خلصوا';
+      if (ADH_SET === 'morning' && data.excluded && data.excluded.length) {
+        var note = document.createElement('p');
+        note.className = 'adh-note';
+        note.id = 'adhExcludedNote';
+        note.textContent = 'ذكر واحد مستبعد لضعف إسناده — «' + data.excluded[0].text + '» · ' + data.excluded[0].reason;
+        host.appendChild(note);
+      }
+      var tabs = document.getElementById('adhDayTabs');
+      if (tabs) {
+        Array.prototype.forEach.call(tabs.children, function (b) {
+          b.classList.toggle('on', b.getAttribute('data-set') === ADH_SET);
+          b.onclick = function () { ADH_SET = b.getAttribute('data-set'); renderAdhkarDay(); };
+        });
+      }
+      var ts = document.getElementById('adhDayTeaserSub');
+      if (ts) {
+        ts.textContent = 'الصباح ' + arNum((data.sets.morning || []).length) + ' ذكر · المساء ' + arNum((data.sets.evening || []).length) + ' ذكر';
+      }
+    }).catch(function () { toast('تعذّر تحميل الأذكار، جرّب تاني'); });
+  }
+
   function surahName(n) {
     var s = INDEX && INDEX.surahs[n - 1];
     return s ? s.name : 'سورة ' + n;
@@ -2830,6 +2915,7 @@
         document.body.style.overflow = '';
       }, 0);
     }
+    if (parts[0] === 'adhkar-day') { openAdhkarDay(parts[1] || ''); setNavActive('#/adhkar'); return; }
     if (parts[0] === 'favs') { openFavsView(); return; }
     if (parts[0] === 'ward' && parts[1]) {
       var pi = PRAYERS.map(function (p) { return p.key; }).indexOf(parts[1]);

@@ -1,5 +1,5 @@
 /* الورد اليومي — service worker (offline first) */
-var VERSION = 'ward-v2-50';
+var VERSION = 'ward-v2-51';
 var SHELL = VERSION + '-shell';
 var DATA = VERSION + '-data';
 var MEDIA = 'ward-media-v1';
@@ -16,6 +16,7 @@ var PRECACHE = [
   'apple-touch-icon.png',
   'data/index.json',
   'data/adhkar.json',
+  'data/adhkar-day.json',
   'data/quarters.json',
   'fonts/Amiri-400.woff2',
   'fonts/Amiri-700.woff2',

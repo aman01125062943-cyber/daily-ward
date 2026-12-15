@@ -11,8 +11,9 @@ test('قبل الفجر: مفيش إشعارات', () => {
   assert.deepEqual(L.dueNotifs({ times: TIMES, nowMin: 300, done: none, sent: [] }), []);
 });
 
-test('بعد الفجر بـ٩ دقايق: إشعار الفجر بس', () => {
-  assert.deepEqual(L.dueNotifs({ times: TIMES, nowMin: 320, done: none, sent: [] }), ['fajr']);
+test('بعد الفجر بـ٩ دقايق: إشعار الفجر + تذكير أذكار الصباح', () => {
+  /* من v112 بقى فيه تذكير أذكار الصباح بعد الفجر (نافذة ٤ ساعات) */
+  assert.deepEqual(L.dueNotifs({ times: TIMES, nowMin: 320, done: none, sent: [] }), ['fajr', 'sabah']);
 });
 
 test('بعد الظهر: فجر + ظهر (لو الاتنين ما اتقراوش)', () => {

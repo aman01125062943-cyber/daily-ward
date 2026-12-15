@@ -143,8 +143,32 @@
         <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </header>
+    <div class="card soft" id="adhDayTeaser">
+      <div class="teaser-text">
+        <h4>أذكار الصباح والمساء</h4>
+        <p id="adhDayTeaserSub">—</p>
+      </div>
+      <button class="btn ghost" data-nav="#/adhkar-day">افتح</button>
+    </div>
     <div id="adhkarList" class="adhkar"></div>
     <p class="foot-note">اضغط على الذكر يعدّ معاك، والعدد محفوظ على جهازك.</p>
+  </section>
+
+  <!-- ============ ADHKAR DAY (صباح/مساء) ============ -->
+  <section id="view-adhkar-day" class="view" hidden>
+    <header class="topbar">
+      <div class="brand"><div><h1>أذكار الصباح والمساء</h1><p class="sub" id="adhDaySub">—</p></div></div>
+      <button class="icon-btn" data-nav="#/adhkar" aria-label="رجوع">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </header>
+    <div class="adh-tabs" id="adhDayTabs">
+      <button data-set="morning" class="on">الصباح</button>
+      <button data-set="evening">المساء</button>
+    </div>
+    <div class="adh-prog"><div class="adh-prog-bar" id="adhDayBar"></div></div>
+    <div id="adhDayList" class="adh-list"></div>
+    <p class="foot-note">اضغط على الذكر كل ما تقوله. العدد محفوظ على جهازك، والمصدر والحكم تحت كل ذكر.</p>
   </section>
 
   <!-- ============ DHIKR ============ -->
@@ -429,7 +453,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="assets/prayer.js?v=111"></script>
 <script src="assets/ward-logic.js?v=111"></script>
-<script src="assets/app.js?v=111"></script>
+<script src="assets/app.js?v=112"></script>
 <script src="assets/analytics.js?v=2" defer></script>
 <script>window.APP_ANALYTICS={app:"ward",url:"https://shmxwqxejeuyitvfuoie.supabase.co",key:"sb_publishable_-yzynuWK0hpFarHsn02IjA_tfyJABJf"};</script>
 <script src="assets/analytics-sessions.js?v=5" defer></script>

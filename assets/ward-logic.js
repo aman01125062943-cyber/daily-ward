@@ -30,6 +30,12 @@
       out.push(k);
     });
 
+    /* تذكير أذكار الصباح بعد الفجر، وأذكار المساء بعد المغرب — نافذة ٤ ساعات بعد الصلاة */
+    var adh = opts.adhkarDone || {};
+    var adhWin = opts.adhkarWindowMin == null ? 240 : +opts.adhkarWindowMin;
+    if (times.fajr != null && isFinite(+times.fajr) && nowMin >= +times.fajr && nowMin <= +times.fajr + adhWin && !adh.morning && sent.indexOf('sabah') < 0) out.push('sabah');
+    if (times.maghrib != null && isFinite(+times.maghrib) && nowMin >= +times.maghrib && nowMin <= +times.maghrib + adhWin && !adh.evening && sent.indexOf('masaa') < 0) out.push('masaa');
+
     var remaining = PRAYER_KEYS.some(function (k) { return !done[k]; });
     if (remaining && nowMin >= preMidnight && sent.indexOf('night') < 0) out.push('night');
     return out;
@@ -37,10 +43,13 @@
 
   /** لو المستخدم فتح التطبيق بعد ما فاتته صلوات كتير، مانغرقوش: آخر نصيب فتح + تنبيه قبل نص الليل */
   function capDue(list) {
-    var prayers = (list || []).filter(function (x) { return x !== 'night'; });
+    var ADH = ['sabah', 'masaa'];
+    var adh = (list || []).filter(function (x) { return ADH.indexOf(x) >= 0; });
+    var prayers = (list || []).filter(function (x) { return x !== 'night' && ADH.indexOf(x) < 0; });
     var night = (list || []).indexOf('night') >= 0;
     var out = [];
     if (prayers.length) out.push(prayers[prayers.length - 1]);
+    adh.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
     if (night) out.push('night');
     return out;
   }
@@ -53,6 +62,8 @@
         body: info.left ? ('لسه فاضل نصيب ' + info.left + ' — اقرأه قبل نص الليل.') : 'لسه فاضل نصيب — اقرأه قبل نص الليل.'
       };
     }
+    if (id === 'sabah') return { title: 'أذكار الصباح', body: 'ابدأ أذكار الصباح — ٢٤ ذكر.' };
+    if (id === 'masaa') return { title: 'أذكار المساء', body: 'ابدأ أذكار المساء — ٢١ ذكر.' };
     var names = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
     return {
       title: 'نصيب ' + (names[id] || '') + ' فتح',
