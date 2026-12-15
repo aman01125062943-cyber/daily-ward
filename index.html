@@ -25,7 +25,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/AmiriQuran-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/IBMPlexSansArabic-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/app.css?v=104">
+<link rel="stylesheet" href="assets/app.css?v=105">
 </head>
 <body data-entry="ward">
 
@@ -237,6 +237,9 @@
     <button class="icon-btn light" id="btnNextPage" aria-label="الصفحة التالية">
       <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
+    <button class="icon-btn light" id="btnCard" aria-label="بطاقة صورة من الآية" title="بطاقة صورة">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="3.6" y="5" width="16.8" height="14" rx="2.4" stroke="currentColor" stroke-width="1.6"/><circle cx="8.6" cy="9.6" r="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M4.4 16.6l4.3-4 3.1 2.9 3.3-3.4 4.5 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
     <button class="icon-btn light clip" id="btnClip" aria-label="كليب من الآية اللي بتقراها" title="كليب من الآية">
       <svg viewBox="0 0 24 24" fill="none"><rect x="3.4" y="6.4" width="17.2" height="12" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M8 6.4v12M16 6.4v12M3.4 10.4H8M16 10.4h4.6M3.4 14.4H8M16 14.4h4.6" stroke="currentColor" stroke-width="1.3"/></svg>
     </button>
@@ -272,6 +275,20 @@
     <p class="juz-note">الجزء اللي تختاره بيتقسم على الصلوات الخمس زي ورد النهاردة بالظبط، ومش بيغيّر دورة اليوم.</p>
     <div class="juz-grid" id="juzGrid"></div>
     <button class="btn ghost" id="btnJuzToday" style="width:100%;margin-top:12px">رجوع لورد النهاردة</button>
+  </div>
+</div>
+
+<div id="cardSheet" class="sheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-grip"></div>
+    <h3>بطاقة الآية</h3>
+    <div id="cardPreview" class="card-preview"></div>
+    <div class="segmented mini" id="cardThemeSeg">
+      <button data-card-theme="dark">ليلي</button>
+      <button data-card-theme="light">نهاري</button>
+    </div>
+    <button class="btn primary" id="btnCardShare" style="width:100%;margin-top:10px">شارك البطاقة</button>
+    <button class="btn ghost" id="btnCardClose" style="width:100%;margin-top:8px">تمام</button>
   </div>
 </div>
 
@@ -390,8 +407,8 @@
 
 <script src="assets/config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="assets/prayer.js?v=104"></script>
-<script src="assets/app.js?v=104"></script>
+<script src="assets/prayer.js?v=105"></script>
+<script src="assets/app.js?v=105"></script>
 <script src="assets/analytics.js?v=2" defer></script>
 <script>window.APP_ANALYTICS={app:"ward",url:"https://shmxwqxejeuyitvfuoie.supabase.co",key:"sb_publishable_-yzynuWK0hpFarHsn02IjA_tfyJABJf"};</script>
 <script src="assets/analytics-sessions.js?v=5" defer></script>

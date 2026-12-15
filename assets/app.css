@@ -640,3 +640,7 @@ body.reading{overflow:hidden}
 .plan-row .ps{text-align:center}
 .plan-link{text-align:center;margin-top:16px}
 .plan-link a{color:var(--green-3);font-size:14px;text-decoration:none;border-bottom:1px dashed var(--line);padding-bottom:2px}
+
+/* ---------- بطاقة الآية (صورة للمشاركة) ---------- */
+.card-preview{display:flex;justify-content:center;margin:8px 0 12px}
+.card-preview canvas,.card-preview img{width:100%;max-width:320px;border-radius:16px;box-shadow:0 12px 30px rgba(13,59,46,.18);display:block}

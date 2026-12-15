@@ -12,7 +12,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null, cardTheme: 'dark' }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -1009,6 +1009,117 @@
   /* ---------------- صانع المقاطع (clip/) ---------------- */
   /* من الآية اللي هو واقف عليها في الورد: يفتح صانع المقاطع على نفس السورة والآية ونفس القارئ */
   var CLIP_RECITER = 'Minshawy_Murattal_128kbps'; /* نفس قارئ الورد (ayahUrl فوق) */
+  /* ---------------- بطاقة الآية: صورة جاهزة للمشاركة ---------------- */
+  var CARD = { key: null };
+
+  function wrapArabic(ctx, text, maxW) {
+    var words = String(text).split(/\s+/), lines = [], line = '';
+    for (var i = 0; i < words.length; i++) {
+      var t = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = words[i]; }
+      else line = t;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function ayahTextOf(key) {
+    return loadTanzil(juzOfAyah(key)).then(function (map) { return (map && map[key]) || null; });
+  }
+
+  function buildCard(key, theme) {
+    var p = String(key).split(':');
+    return ayahTextOf(key).then(function (text) {
+      if (!text) throw new Error('no text');
+      return drawCard(text, p, theme);
+    });
+  }
+
+  function drawCard(text, p, theme) {
+    var dark = theme !== 'light';
+    var W = 1080, H = 1350;
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    var fam = '"Scheherazade New", "Amiri Quran", serif';
+    var ready = (document.fonts && document.fonts.load) ? document.fonts.load('400 60px "Scheherazade New"', 'بسم الله') : Promise.resolve();
+    return ready.then(function () {
+      /* خلفية */
+      var g = ctx.createLinearGradient(0, 0, W, H);
+      if (dark) { g.addColorStop(0, '#0D3B2E'); g.addColorStop(.55, '#0A2C22'); g.addColorStop(1, '#071F19'); }
+      else { g.addColorStop(0, '#FFFDF7'); g.addColorStop(1, '#F3EEDF'); }
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      /* إطار ذهبي */
+      ctx.strokeStyle = dark ? 'rgba(195,154,78,.75)' : 'rgba(160,120,50,.65)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(46, 46, W - 92, H - 92);
+      /* ترويسة */
+      ctx.textAlign = 'center';
+      ctx.fillStyle = dark ? '#C8A55A' : '#8A6A2A';
+      ctx.font = '600 34px "Plex Arabic", system-ui, sans-serif';
+      ctx.fillText('الورد اليومي', W / 2, 132);
+      /* الآية */
+      var size = 62;
+      var lines;
+      for (;;) {
+        ctx.font = '400 ' + size + 'px ' + fam;
+        lines = wrapArabic(ctx, text, W - 220);
+        if (lines.length * size * 1.62 <= H - 460 || size <= 34) break;
+        size -= 4;
+      }
+      ctx.fillStyle = dark ? '#F7F2E5' : '#1E2B26';
+      ctx.direction = 'rtl';
+      var lh = size * 1.62;
+      var startY = H / 2 - (lines.length - 1) * lh / 2 + 30;
+      lines.forEach(function (ln, i) { ctx.fillText(ln, W / 2, startY + i * lh); });
+      /* السورة ورقم الآية */
+      ctx.font = '600 36px "Plex Arabic", system-ui, sans-serif';
+      ctx.fillStyle = dark ? '#C8A55A' : '#8A6A2A';
+      ctx.fillText('سورة ' + suraName(+p[0]) + ' · آية ' + arNum(+p[1]), W / 2, H - 190);
+      /* التذييل */
+      ctx.font = '400 28px "Plex Arabic", system-ui, sans-serif';
+      ctx.fillStyle = dark ? 'rgba(247,242,229,.62)' : 'rgba(30,43,38,.62)';
+      ctx.fillText('وردك من القرآن كل يوم — جزء مقسوم على الصلوات', W / 2, H - 118);
+      return cv;
+    });
+  }
+
+  function renderCardPreview() {
+    var host = $('#cardPreview');
+    if (!host || !CARD.key) return;
+    host.innerHTML = '';
+    buildCard(CARD.key, settings.cardTheme).then(function (cv) {
+      cv.style.width = '100%';
+      host.appendChild(cv);
+    }).catch(function () { host.textContent = 'تعذّر تجهيز البطاقة'; });
+  }
+
+  function openCard(key) {
+    var k = key || R.ayahs[R.qi] || null;
+    if (!k) { toast('افتح صفحة من المصحف الأول'); return; }
+    CARD.key = k;
+    $('#cardSheet').hidden = false;
+    $$('#cardThemeSeg button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-card-theme') === settings.cardTheme); });
+    renderCardPreview();
+  }
+
+  function shareCard() {
+    if (!CARD.key) return;
+    var name = 'ward-card-' + CARD.key.replace(':', '-') + '.png';
+    buildCard(CARD.key, settings.cardTheme).then(function (cv) {
+      cv.toBlob(function (blob) {
+        if (!blob) { toast('تعذّر تجهيز الصورة'); return; }
+        var file = null;
+        try { file = new File([blob], name, { type: 'image/png' }); } catch (e) {}
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: 'بطاقة آية' }).catch(function () { downloadBlob(blob, name, 'البطاقة اتحفظت في التنزيلات'); });
+          return;
+        }
+        downloadBlob(blob, name, 'البطاقة اتحفظت في التنزيلات');
+      }, 'image/png');
+    }).catch(function () { toast('تعذّر تجهيز الصورة'); });
+  }
+
   function openClip(k) {
     if (!k) k = R.ayahs[R.qi] || null;
     if (!k) { toast('افتح صفحة من المصحف الأول'); return; }
@@ -2686,6 +2797,17 @@
     var floatClip = $('#floatClip'), btnClip = $('#btnClip');
     if (floatClip) floatClip.onclick = function () { openClip(); };
     if (btnClip) btnClip.onclick = function () { openClip(); };
+    var btnCard = $('#btnCard');
+    if (btnCard) btnCard.onclick = function () { openCard(); };
+    var bc = $('#btnCardClose'); if (bc) bc.onclick = function () { $('#cardSheet').hidden = true; };
+    var bs = $('#btnCardShare'); if (bs) bs.onclick = shareCard;
+    $$('#cardThemeSeg button').forEach(function (b) {
+      b.onclick = function () {
+        settings.cardTheme = b.getAttribute('data-card-theme'); saveSettings();
+        $$('#cardThemeSeg button').forEach(function (x) { x.classList.toggle('active', x === b); });
+        renderCardPreview();
+      };
+    });
     /* رقم الآية في المصحف = اختصار صانع المقاطع */
     if ($('#mushafStage')) $('#mushafStage').addEventListener('click', function (e) {
       var el = e.target && e.target.closest ? e.target.closest('.end') : null;
@@ -2862,7 +2984,7 @@
     });
   }
 
-  function downloadBlob(blob, name) {
+  function downloadBlob(blob, name, msg) {
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
@@ -2870,7 +2992,7 @@
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
-    toast('الصفحة اتحفظت في التنزيلات');
+    toast(msg || 'الصفحة اتحفظت في التنزيلات');
   }
 
   function exportPage() {
