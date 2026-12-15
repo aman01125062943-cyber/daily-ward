@@ -1895,42 +1895,117 @@
     }
   }
 
+  var MIC_LANGS = ['ar-SA', 'ar-EG', ''];
+  var MIC_LANG_IDX = 0;
+
+  function micDiagShow(on) {
+    var d = $('#micDiag'); if (!d) return;
+    d.hidden = !on;
+  }
+  function micDiagSet(id, v) { var e = $(id); if (e) e.textContent = v; }
+
+  function micDiagInit() {
+    micDiagShow(true);
+    micDiagSet('#mdSr', micSR() ? 'موجود' : 'مش موجود');
+    micDiagSet('#mdLang', MIC_LANGS[MIC_LANG_IDX] || 'بدون تحديد');
+    micDiagSet('#mdErr', '—');
+    var td = $('#mdText');
+    if (td && (!td.textContent || td.textContent === '—')) td.textContent = 'بيسمع…';
+    micDiagSet('#mdPerm', 'بنسأل…');
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'microphone' }).then(function (st) {
+        micDiagSet('#mdPerm', st.state);
+      }).catch(function () { micDiagSet('#mdPerm', 'مش معروف'); });
+    } else {
+      micDiagSet('#mdPerm', 'المتصفح مش بيدعم الاستعلام');
+    }
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+        micDiagSet('#mdPerm', 'مسموح');
+        st.getTracks().forEach(function (t) { t.stop(); });
+      }).catch(function (e) {
+        micDiagSet('#mdPerm', 'مرفوض: ' + ((e && e.name) || 'خطأ'));
+      });
+    } else {
+      micDiagSet('#mdPerm', 'getUserMedia مش موجود');
+    }
+  }
+
   function micStart() {
     var SR = micSR();
     if (!SR) {
+      micDiagInit();
+      micDiagSet('#mdSr', 'مش موجود');
+      micDiagSet('#mdText', 'المتصفح ده مفيهوش تعرّف صوتي — افتح اللينك في Chrome');
       toast('المايك محتاج Chrome — افتح نفس اللينك في Chrome');
       return;
     }
+    micDiagInit();
     if (!WM.words.length) highlightCurrent();
     micReset();
+    MIC.got = false;
     var rec = new SR();
-    rec.lang = 'ar-SA';
+    var lang = MIC_LANGS[MIC_LANG_IDX];
+    if (lang) rec.lang = lang;
     rec.continuous = true;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
     rec.onresult = function (ev) {
       var t = '';
       for (var i = ev.resultIndex; i < ev.results.length; i++) t += ev.results[i][0].transcript + ' ';
+      t = t.trim();
+      if (t) { MIC.got = true; micDiagSet('#mdText', t); micDiagSet('#mdErr', '—'); }
       micFeed(t);
     };
     rec.onerror = function (ev) {
-      var e2 = ev && ev.error;
-      if (e2 === 'not-allowed' || e2 === 'service-not-allowed') { toast('لازم تسمح للموقع يستخدم المايك'); micStop(); }
+      var code = (ev && ev.error) || 'unknown';
+      micDiagSet('#mdErr', code);
+      if (code === 'language-not-supported' && MIC_LANG_IDX < MIC_LANGS.length - 1) {
+        MIC_LANG_IDX++;
+        micDiagSet('#mdLang', MIC_LANGS[MIC_LANG_IDX] || 'بدون تحديد');
+        micRestart();
+        return;
+      }
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        micDiagSet('#mdText', 'المتصفح رافض يستخدم المايك — لازم تسمح من إعدادات الموقع');
+        micStop();
+      }
     };
     rec.onend = function () {
-      if (MIC.on) { try { rec.start(); } catch (e) {} }
+      if (MIC.on) { try { rec.start(); } catch (e) { micDiagSet('#mdErr', 'restart: ' + ((e && e.name) || e)); } }
     };
-    try { rec.start(); } catch (e) { toast('مش قادر أشغّل المايك على المتصفح ده'); return; }
+    try { rec.start(); } catch (e) {
+      micDiagSet('#mdErr', 'start: ' + ((e && e.name) || e));
+      toast('مش قادر أشغّل المايك على المتصفح ده');
+      return;
+    }
     MIC.rec = rec; MIC.on = true;
     paintMicBtn();
-    toast('اقرأ بصوتك — الكلمة اللي بتقراها هتنوّر');
+    if (MIC.silentTimer) clearTimeout(MIC.silentTimer);
+    MIC.silentTimer = setTimeout(function () {
+      if (!MIC.on || MIC.got) return;
+      micDiagSet('#mdText', 'لم يسمع شيئًا');
+      if (MIC_LANG_IDX < MIC_LANGS.length - 1) {
+        MIC_LANG_IDX++;
+        micDiagSet('#mdLang', MIC_LANGS[MIC_LANG_IDX] || 'بدون تحديد');
+        micRestart();
+      }
+    }, 6000);
+    toast('اقرأ بصوتك — الكلام اللي بيتسمع هيظهر تحت');
   }
 
   function micStop() {
+    if (MIC.silentTimer) { clearTimeout(MIC.silentTimer); MIC.silentTimer = null; }
     MIC.on = false;
     if (MIC.rec) { try { MIC.rec.onend = null; MIC.rec.stop(); } catch (e) {} }
     MIC.rec = null;
     paintMicBtn();
+  }
+
+  function micRestart() {
+    if (MIC.rec) { try { MIC.rec.onend = null; MIC.rec.stop(); } catch (e) {} }
+    MIC.rec = null; MIC.on = false;
+    setTimeout(function () { micStart(); }, 250);
   }
 
   function toggleMic() {
@@ -1938,7 +2013,8 @@
       toast('المايك محتاج Chrome — افتح نفس اللينك في Chrome (مش شغال جوه التطبيق)');
       return;
     }
-    if (MIC.on) micStop(); else micStart();
+    if (MIC.on) { micStop(); micDiagShow(false); }
+    else { MIC_LANG_IDX = 0; var t0 = $('#mdText'); if (t0) t0.textContent = 'بيسمع…'; micStart(); }
   }
 
   function openNavSheet() {
