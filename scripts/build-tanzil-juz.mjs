@@ -17,15 +17,24 @@ for (const line of text.split('\n')) {
 }
 if (tz.size !== 6236) { console.error('expected 6236 ayahs, got ' + tz.size); process.exit(1); }
 fs.mkdirSync(path.join(root, 'data', 'tanzil'), { recursive: true });
-for (let j = 1; j <= 30; j++) {
-  const d = JSON.parse(fs.readFileSync(path.join(root, 'data', 'juz', String(j).padStart(2, '0') + '.json'), 'utf8'));
-  const keys = [];
-  const seen = new Set();
-  for (const pg of (d.pages || []).slice().sort((a, b) => a.p - b.p)) {
-    for (const l of pg.lines || []) for (const tk of l.tokens || []) {
-      if (tk.v && !seen.has(tk.v)) { seen.add(tk.v); keys.push(tk.v); }
-    }
+/* الآيات بتتحدد من حدود الجزء في data/index.json (from→to)، مش من توكنات الصفحات —
+   عشان صفحة آخر الجزء/أوله فيها آيات من الجزء اللي جنبه، والتوكنات ممكن يكون فيها فراغ. */
+const index = JSON.parse(fs.readFileSync(path.join(root, 'data', 'index.json'), 'utf8'));
+const surahCount = (n) => (index.surahs[n - 1] || {}).count || 0;
+function juzKeys(from, to) {
+  const [s1, y1] = from.split(':').map(Number);
+  const [s2, y2] = to.split(':').map(Number);
+  const out = [];
+  for (let s = s1; s <= s2; s++) {
+    const lo = s === s1 ? y1 : 1;
+    const hi = s === s2 ? y2 : surahCount(s);
+    for (let y = lo; y <= hi; y++) out.push(s + ':' + y);
   }
+  return out;
+}
+for (const jz of index.juzs) {
+  const j = jz.j;
+  const keys = juzKeys(jz.from, jz.to);
   const out = { juz: j, source: 'tanzil.net uthmani (with pause marks)', ayahs: {} };
   for (const k of keys) { const t = tz.get(k); if (t) out.ayahs[k] = t; }
   fs.writeFileSync(path.join(root, 'data', 'tanzil', String(j).padStart(2, '0') + '.json'), JSON.stringify(out), 'utf8');
