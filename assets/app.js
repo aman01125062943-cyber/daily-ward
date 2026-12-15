@@ -12,7 +12,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -1831,6 +1831,7 @@
 
   function dayAudioStop() {
     DAY.playing = false;
+    if (SILENT.on) silentStop();
     clearTimeout(DAY.timer);
     if (DAY.audio) { try { DAY.audio.pause(); } catch (e) {} }
     var b = document.getElementById('dayListen');
@@ -1953,6 +1954,64 @@
     if (readJSON(READ_KEY, 0) && !document.getElementById('readMode')) restoreReadMode();
   });
 
+  /* ---------------- التمرير العمودي: وضع الاستماع / القراءة الصامتة ---------------- */
+  var SPEEDS = [
+    { n: 'بطيء جدًا', dwell: 12000, anim: 1100 },
+    { n: 'بطيء', dwell: 9000, anim: 900 },
+    { n: 'متوسط', dwell: 7000, anim: 700 },
+    { n: 'سريع', dwell: 5000, anim: 500 },
+    { n: 'سريع جدًا', dwell: 3000, anim: 320 }
+  ];
+  var SILENT = { on: false, timer: null, i: 0, date: null };
+
+  function speedIdx() {
+    var v = parseInt(settings.speed, 10);
+    return (v >= 1 && v <= 5) ? v : 3;
+  }
+  function speedName() { return SPEEDS[speedIdx() - 1].n; }
+  function cycleSpeed() {
+    var v = speedIdx() % 5 + 1;
+    settings.speed = v; saveSettings();
+    var b = document.getElementById('daySpeed');
+    if (b) b.textContent = '⚡ السرعة: ' + speedName();
+    if (SILENT.on) { silentStop(); silentStart(SILENT.date); }
+    return v;
+  }
+
+  function silentStop() {
+    SILENT.on = false;
+    clearTimeout(SILENT.timer);
+    var b = document.getElementById('daySilent');
+    if (b) b.textContent = '📖 اقرأ بهدوء (مؤقت)';
+    dayHighlight(null);
+  }
+
+  function silentStep() {
+    if (!SILENT.on) return;
+    var k = SILENT.list[SILENT.i];
+    if (!k) { silentStop(); toast('خلص نصيب اليوم — تقبّل الله'); return; }
+    dayHighlight(k);
+    var b = document.getElementById('daySilent');
+    if (b) b.textContent = '⏹ وقف القراءة (' + arNum(SILENT.i + 1) + '/' + arNum(SILENT.list.length) + ')';
+    SILENT.i++;
+    SILENT.timer = setTimeout(silentStep, SPEEDS[speedIdx() - 1].dwell);
+  }
+
+  function silentStart(date) {
+    var sp = daySpan(date);
+    var list = [];
+    dayPortions(date).forEach(function (p) { list = list.concat(ayahList(p.from, p.to)); });
+    if (!list.length) { toast('النص مش متاح دلوقتي'); return; }
+    SILENT.list = list; SILENT.i = 0; SILENT.on = true; SILENT.date = date;
+    silentStep();
+  }
+
+  function silentToggle(date) {
+    if (SILENT.on) { silentStop(); return; }
+    if (DAY.playing) dayAudioStop();
+    silentStart(date);
+  }
+
   function openDayView(date) {
     var host = document.getElementById('view-day');
     if (!host) {
@@ -1967,6 +2026,7 @@
     host.hidden = false;
     window.scrollTo(0, 0);
     dayAudioStop();
+    silentStop();
 
     var j = daySpan(date).from;
     var jz = INDEX.juzs[j - 1];
@@ -1985,6 +2045,8 @@
           '<button id="dayListen" class="day-b" type="button">🔊 استمع للورد</button>' +
           '<button id="dayRead" class="day-b alt" type="button">📖 اقرأ الورد</button>' +
           '<button id="dayShareBtn" class="day-b ghost" type="button">🔗 شارك</button>' +
+          '<button id="daySilent" class="day-b alt" type="button">📖 اقرأ بهدوء (مؤقت)</button>' +
+          '<button id="daySpeed" class="day-b ghost" type="button">⚡ السرعة: ' + speedName() + '</button>' +
         '</div>' +
         '<div id="dayBody" class="day-body"><div class="day-load">بنجهّز الورد…</div></div>' +
         '<div class="plan-link"><a href="#/plan">📅 جدول الـ٣٠ يوم كامل</a></div>' +
@@ -1993,6 +2055,10 @@
     document.getElementById('dayListen').onclick = function () { dayAudioToggle(date); };
     document.getElementById('dayRead').onclick = function () { openReadMode(); };
     document.getElementById('dayShareBtn').onclick = function () { dayShare(date); };
+    var sBtn = document.getElementById('daySilent');
+    if (sBtn) sBtn.onclick = function () { silentToggle(date); };
+    var spBtn = document.getElementById('daySpeed');
+    if (spBtn) spBtn.onclick = cycleSpeed;
     var dt = document.querySelector('#view-day .day-theme');
     if (dt) dt.onclick = toggleTheme;
 
