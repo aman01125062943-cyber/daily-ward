@@ -526,6 +526,30 @@ html[data-theme="dark"] .speed-grid button.on{border-color:rgba(210,167,92,.75);
 .day-ay{display:block;margin:0 0 8px;padding:2px 5px;border-radius:10px;font-family:'Scheherazade New','Amiri Quran','Amiri',serif;font-size:22px;line-height:2.0;color:var(--ink);transition:background .2s ease,box-shadow .2s ease}
 .day-ay.playing{background:rgba(195,154,78,.22);box-shadow:0 0 0 3px rgba(195,154,78,.16)}
 
+/* ===== قراءة ٥ دقايق ===== */
+.hero-quick{margin-top:10px;background:rgba(243,232,210,.92);color:#0D3B2E;box-shadow:none}
+.quick-btn{position:relative;z-index:3;pointer-events:auto;display:block;text-align:center;margin-top:10px;background:var(--green);color:var(--gold-3);border-radius:var(--r-md);padding:13px;font-weight:700;font-size:15.5px;text-decoration:none;box-shadow:var(--shadow)}
+.quick-wrap{max-width:620px;margin:0 auto;padding:10px 14px calc(40px + var(--sab))}
+.quick-bar{display:flex;align-items:center;gap:12px}
+.quick-x{width:40px;height:40px;border-radius:50%;background:var(--paper);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink);font-size:16px;flex:0 0 auto}
+.quick-timer{flex:1;text-align:center}
+.quick-timer b{display:block;font-family:'Amiri',serif;font-size:26px;color:var(--green);line-height:1.1}
+.quick-sub{font-size:12px;color:var(--muted)}
+.quick-prog{height:6px;border-radius:4px;background:rgba(18,35,28,.10);margin:12px 0 14px;overflow:hidden}
+.quick-prog i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--green-3));transition:width 1s linear}
+.quick-body{background:var(--paper);border-radius:var(--r-lg);padding:14px 12px;box-shadow:var(--shadow)}
+.quick-body .day-ay{font-size:23px;line-height:2.05}
+.quick-end{margin-top:18px;background:var(--gold-3);border-radius:var(--r-lg);padding:20px 16px;text-align:center}
+.qe-emoji{font-size:30px}
+.qe-t{font-family:'Amiri',serif;font-size:19px;font-weight:700;color:var(--green);margin:8px 0 14px}
+.qe-b{display:block;background:var(--green);color:var(--gold-3);border-radius:var(--r-md);padding:13px;text-decoration:none;font-weight:700;margin-bottom:10px}
+.qe-b.alt{background:transparent;color:var(--green-3);border:1px dashed var(--line);font-weight:600}
+html[data-theme="dark"] .quick-btn{background:#17594A;color:#F3E8D2}
+html[data-theme="dark"] .quick-timer b{color:#EBD3A2}
+html[data-theme="dark"] .quick-end{background:#1B2A24}
+html[data-theme="dark"] .qe-t{color:#EBD3A2}
+html[data-theme="dark"] .qe-b{background:#17594A;color:#F3E8D2}
+html[data-theme="dark"] .qe-b.alt{background:transparent;color:#D2A75C}
 /* ===== خطة الختم ===== */
 .khatma-card{background:linear-gradient(160deg,var(--paper),var(--gold-3));border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;margin:12px 12px 0;box-shadow:var(--shadow)}
 .kc-top{display:flex;align-items:center;justify-content:space-between;gap:10px}

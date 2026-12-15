@@ -12,7 +12,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'recite', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false }, readJSON(K_SET, {}));
   var log = readJSON(K_LOG, {});
 
   function saveSettings() { writeJSON(K_SET, settings); }
@@ -303,15 +303,99 @@
     card.className = 'khatma-card';
     if (!st) {
       card.innerHTML = '<div class="kc-top"><span class="kc-t">خطة الختم</span><a class="kc-edit" href="#/khatma">اختار خطة</a></div>' +
-        '<div class="kc-main">حدد مدة تختم فيها القرآن، والتطبيق يوزّع الأجزاء عليك كل يوم.</div>';
+        '<div class="kc-main">حدد مدة تختم فيها القرآن، والتطبيق يوزّع الأجزاء عليك كل يوم.</div>' +
+        '';
     } else {
       card.innerHTML = '<div class="kc-top"><span class="kc-t">خطة الختم · ' + arNum(st.days) + ' يوم</span><a class="kc-edit" href="#/khatma">تغيير</a></div>' +
         '<div class="kc-main">النهاردة (' + arNum(st.dayNo) + '/' + arNum(st.days) + '): <b>' + khatmaLabel(st) + '</b>' +
           (function () { var dr = dayRange(new Date()); return ' · ' + arNum(dr.ayahs) + ' آية · صفحة ' + arNum(dr.pageFrom) + '–' + arNum(dr.pageTo); })() + '</div>' +
         '<div class="kc-bar"><i style="width:' + Math.max(2, st.percent) + '%"></i></div>' +
         '<div class="kc-foot">خلصت ' + arNum(st.percent) + '٪ · فاضل ' + arNum(st.remainingDays) + ' يوم · ' + arNum(st.khatmas) + ' ختمة كاملة</div>';
+      card.innerHTML += '';
     }
-    hero.parentNode.insertBefore(card, hero);
+    hero.parentNode.insertBefore(card, hero.nextSibling); /* بعد الهيرو — مش فوقه، عشان مايتغطاش */
+
+  }
+
+  /* ---------------- قراءة ٥ دقايق ---------------- */
+  var QUICK = { timer: null, left: 300, date: null, done: false };
+
+  function quickAyahs(date, n) {
+    var dr = dayRange(date);
+    var list = ayahList(dr.ayahFrom, dr.ayahTo).slice(0, n || 10);
+    return list;
+  }
+
+  function quickMarkDone(date) {
+    var k = dayKeyOf(date);
+    if (!settings.quick) settings.quick = {};
+    settings.quick[k] = 1;
+    saveSettings();
+  }
+
+  function openQuickView() {
+    var date = new Date();
+    var host = document.getElementById('view-quick');
+    if (!host) {
+      host = document.createElement('section');
+      host.id = 'view-quick'; host.className = 'view';
+      document.body.appendChild(host);
+    }
+    ['view-home', 'view-adhkar', 'view-stats', 'view-dhikr', 'view-day', 'view-search', 'view-khatma'].forEach(function (id) {
+      var el = document.getElementById(id); if (el) el.hidden = true;
+    });
+    host.hidden = false;
+    window.scrollTo(0, 0);
+    var keys = quickAyahs(date, 10);
+    var dr = dayRange(date);
+    host.innerHTML = '<div class="quick-wrap">' +
+      '<div class="quick-bar">' +
+        '<a class="quick-x" href="#/home" aria-label="رجوع">\u2715</a>' +
+        '<div class="quick-timer"><b id="quickLeft">٥:٠٠</b><span class="quick-sub">من نصيب النهاردة · ' + arNum(keys.length) + ' آية</span></div>' +
+      '</div>' +
+      '<div class="quick-prog"><i id="quickProg" style="width:0%"></i></div>' +
+      '<div id="quickBody" class="quick-body"><div class="day-load">بنجهّز…</div></div>' +
+      '<div id="quickEnd" class="quick-end" hidden>' +
+        '<div class="qe-emoji">🌿</div>' +
+        '<div class="qe-t">خلصت ٥ دقايق — تحب تكمل؟</div>' +
+        '<a class="qe-b" href="?d=' + dayKeyOf(date) + '#/day/' + dayKeyOf(date) + '">كمّل باقي ورد النهاردة</a>' +
+        '<a class="qe-b alt" href="#/home">كفاية كده النهاردة</a>' +
+      '</div>' +
+      '</div>';
+    loadTanzil(juzOfAyah(keys[0])).then(function (map) {
+      var body = document.getElementById('quickBody');
+      if (!body) return;
+      var html = '';
+      keys.forEach(function (k) {
+        var t = map[k];
+        if (!t) return;
+        html += '<span class="day-ay" data-k="' + k + '"><span class="ay-body">' + t + '</span> <span class="end">' + arNum(parseInt(k.split(':')[1], 10)) + '</span></span>';
+      });
+      body.innerHTML = html || '<div class="day-load">النص مش متاح دلوقتي.</div>';
+    }).catch(function () {
+      var body = document.getElementById('quickBody');
+      if (body) body.innerHTML = '<div class="day-load">النص مش متاح دلوقتي.</div>';
+    });
+    /* مؤقت ٥ دقايق */
+    clearInterval(QUICK.timer);
+    QUICK.left = 300; QUICK.date = date; QUICK.done = false;
+    var tick = function () {
+      var el = document.getElementById('quickLeft'), pr = document.getElementById('quickProg');
+      if (!el) { clearInterval(QUICK.timer); return; }
+      var m = Math.floor(QUICK.left / 60), sec = QUICK.left % 60;
+      el.textContent = arNum(m) + ':' + (sec < 10 ? '٠' : '') + arNum(sec);
+      if (pr) pr.style.width = Math.round((300 - QUICK.left) / 300 * 100) + '%';
+      if (QUICK.left <= 0) {
+        clearInterval(QUICK.timer);
+        var end = document.getElementById('quickEnd');
+        if (end) end.hidden = false;
+        if (!QUICK.done) { QUICK.done = true; quickMarkDone(date); }
+        return;
+      }
+      QUICK.left--;
+    };
+    tick();
+    QUICK.timer = setInterval(tick, 1000);
   }
 
   function openKhatmaView() {
@@ -414,6 +498,15 @@
     $('#ringTxt').textContent = arNum(doneCount) + '/' + arNum(5);
 
     $('#btnContinue').textContent = doneCount === 5 ? 'افتح الجزء' : (nx >= 0 ? 'افتح نصيب ' + PRAYERS[nx].name : 'استعرض الأنصبة');
+    var hb = document.querySelector('.hero-body');
+    if (hb && !hb.querySelector('.quick-btn')) {
+      var qa = document.createElement('a');
+      qa.className = 'quick-btn hero-quick';
+      qa.setAttribute('data-quick', '');
+      qa.setAttribute('href', '#/quick');
+      qa.textContent = '⏱️ اقرأ ٥ دقايق';
+      hb.appendChild(qa);
+    }
     $('#btnContinue').onclick = function () { openReader(cycleJuz, nx >= 0 ? nx : 0, w.date); };
 
     $('#portionsTitle').textContent = mj ? 'أنصبة الجزء ' + JUZ_NAMES[mj - 1] : 'أنصبة اليوم';
@@ -1948,6 +2041,11 @@
     openReadMode();
   }
 
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-quick]') : null;
+    if (t) { e.preventDefault(); location.hash = '#/quick'; }
+  });
+
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeReadMode(); });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) return;
@@ -2290,6 +2388,7 @@
     if (parts[0] === 'plan') { openPlanView(); setNavActive('#/home'); return; }
     if (parts[0] === 'search') { openSearchView(''); setNavActive('#/home'); return; }
     if (parts[0] === 'khatma') { openKhatmaView(); setNavActive('#/home'); return; }
+    if (parts[0] === 'quick') { openQuickView(); setNavActive('#/home'); return; }
     if (parts[0] === 'day' && parts[1]) {
       var dd = keyToDate(parts[1]);
       if (!isNaN(dd.getTime())) { openDayView(dd); setNavActive('#/home'); return; }
