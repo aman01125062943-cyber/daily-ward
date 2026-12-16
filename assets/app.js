@@ -796,6 +796,11 @@
     var d = dayLog(dayKey);
     var todayTotal = 0;
     Object.keys(d.adhkar).forEach(function (k) { todayTotal += d.adhkar[k] || 0; });
+    var countEl = $('#adhkarCounterValue');
+    if (countEl) {
+      countEl.textContent = 'النهاردة: ' + arNum(todayTotal) + ' ذكر';
+      countEl.hidden = false;
+    }
     var tsEl = $('#teaserSub');
     if (tsEl) {
       loadAdhkarDay().then(function (dd) {
@@ -1007,10 +1012,11 @@
     opts = opts || {};
     R.autoEntry = !!opts.autoEntry;
     R.juz = juz; R.portion = portion; R.idx = 0; R.maxIdx = 0; R.qi = 0;
+    var pt = $('#playerTime');
+    if (pt) pt.textContent = '٠:٠٠';
     setTimeout(function () {
-      var pa = $('#playerAyah'), pt = $('#playerTime');
+      var pa = $('#playerAyah');
       if (pa && R.ayahs && R.ayahs.length) pa.textContent = 'آية ' + arNum(+R.ayahs[0].split(':')[1]);
-      if (pt) pt.textContent = '٠:٠٠';
     }, 0);
     R.day = wardDate || new Date(); startedOnce = false; wasPaused = false;
     var rd = $('#reader');
