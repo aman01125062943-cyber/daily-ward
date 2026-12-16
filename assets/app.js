@@ -12,7 +12,7 @@
   function readJSON(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'scroll', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null, cardTheme: 'dark', notified: null, lastPos: null, reciter: 'Minshawy_Murattal_128kbps', playRate: 1, repeat: 1, translate: false }, readJSON(K_SET, {}));
+  var settings = Object.assign({ city: 'cairo', method: 'egyptian', override: false, theme: 'light', speed: 3, quick: {}, sound: true, fontScale: 1.15, readMode: 'scroll', readSpeed: 1, manualJuz: null, khatma: null, immersive: false, clipHint: false, remind: false, lastNotify: null, cardTheme: 'dark', notified: null, lastPos: null, reciter: 'Minshawy_Murattal_128kbps', playRate: 1, repeat: 1, translate: false, toolsVisible: true }, readJSON(K_SET, {}));
 
   /* v123: «تمرير حر بين الصفحات» بقى الوضع الافتراضي — ترقية لمرة واحدة */
   if (!settings.modeV2) {
@@ -922,6 +922,22 @@
     $$('#mushafStage .page:not(.gone)').forEach(function (pg) { fitPage(pg); });
   }
 
+  function paintReaderTools() {
+    var rd = $('#reader'), b = $('#btnToolsToggle');
+    if (!rd || !b) return;
+    var visible = settings.toolsVisible !== false;
+    rd.classList.toggle('tools-hidden', !visible);
+    b.textContent = visible ? 'إخفاء الأدوات' : 'إظهار الأدوات';
+    b.setAttribute('aria-expanded', visible ? 'true' : 'false');
+    b.setAttribute('aria-label', visible ? 'إخفاء الأدوات' : 'إظهار الأدوات');
+  }
+
+  function toggleReaderTools() {
+    settings.toolsVisible = settings.toolsVisible === false;
+    saveSettings();
+    paintReaderTools();
+  }
+
   function paintImmersiveBtn(on) {
     var b = $('#btnFull');
     if (!b) return;
@@ -1044,6 +1060,7 @@
     document.body.classList.add('reader-open');
     rd.classList.toggle('immersive', !!settings.immersive);
     paintImmersiveBtn(!!settings.immersive);
+    paintReaderTools();
     rd.hidden = false;
     wakeSet(true);
     $('#readerTitle').textContent = 'الجزء ' + arNum(juz) + ' · ' + PRAYERS[portion].name;
@@ -1535,6 +1552,13 @@
   }
 
   function playCurrent() {
+    if (MIC.on || ASR.on) {
+      asrStop();
+      micStop();
+      micDiagShow(true);
+      micDiagSet('#mdErr', 'متوقف');
+      micDiagSet('#mdText', 'المايك اتوقف لأن تشغيل التلاوة بدأ. اضغط المايك للمتابعة بصوتك.');
+    }
     var k = R.ayahs[R.qi];
     if (!k) return;
     var want = ayahUrl(k);
@@ -1932,6 +1956,24 @@
         return;
       }
     }
+    /* When the reader finishes an ayah, listen for the opening words of the next. */
+    var nextKey = R.ayahs && R.ayahs[(Number(R.qi) || 0) + 1];
+    if (nextKey && MIC.i >= WM.words.length - 4) {
+      var nextWords = wordsOf(nextKey), nextIdx = -1;
+      for (var n = 0; n < Math.min(4, nextWords.length); n++) {
+        var first = micNorm(nextWords[n].textContent);
+        if (first && (first === tk || first.indexOf(tk) === 0 || tk.indexOf(first) === 0)) { nextIdx = n; break; }
+      }
+      if (nextIdx >= 0) {
+        R.qi++;
+        highlightCurrent();
+        MIC.ayah = WM.k;
+        MIC.i = nextIdx;
+        WM.i = nextIdx;
+        paintWord(nextIdx);
+        scrollAyahIntoView(WM.k);
+      }
+    }
   }
 
   var MIC_LANGS = ['ar-SA', 'ar-EG', ''];
@@ -1977,6 +2019,7 @@
   function asrEndpoint() { return (settings.asrEndpoint || '').replace(/\/$/, ''); }
 
   function micFailureText(code) {
+    if (code === 'unsupported' || code === 'SpeechRecognition') return 'التعرّف على الصوت غير مدعوم في المتصفح. جرّب متصفحًا آخر أو اكتب بدل التسجيل.';
     if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'NotAllowedError' || code === 'SecurityError') return 'إذن المايك مرفوض. اسمح للموقع أو اكتب بدل التسجيل.';
     if (code === 'language-not-supported') return 'التعرّف الصوتي مش بيدعم اللغة هنا. اكتب بدل التسجيل.';
     if (code === 'network' || code === 'network-error') return 'خدمة التعرّف الصوتي مش متاحة دلوقتي. اكتب بدل التسجيل.';
@@ -2148,7 +2191,7 @@
   function micStart(quiet, resumeIndex) {
     var SR = micSR();
     if (!SR) {
-      micShowUnavailable('المايك مش متاح. اكتب بدل التسجيل.', 'SpeechRecognition غير مدعوم', 'غير متاح');
+      micShowUnavailable(micFailureText('unsupported'), 'SpeechRecognition غير مدعوم', 'غير متاح');
       return false;
     }
     micDiagInit();
@@ -2176,7 +2219,7 @@
     };
     rec.onerror = function (ev) {
       var code = (ev && ev.error) || 'unknown';
-      if (code === 'no-speech') { micDiagSet('#mdErr', code); return; }
+      if (code === 'no-speech') { micDiagSet('#mdErr', 'مفيش صوت'); micDiagSet('#mdText', 'ماسمعناش صوت واضح. اتكلم قريب من الميكروفون وتأكد من إذنه.'); return; }
       if (code === 'language-not-supported' && MIC_LANG_IDX < MIC_LANGS.length - 1) {
         MIC_LANG_IDX++;
         micDiagSet('#mdLang', MIC_LANGS[MIC_LANG_IDX] || 'بدون تحديد');
@@ -2203,7 +2246,10 @@
       if (MIC_LANG_IDX < MIC_LANGS.length - 1) {
         MIC_LANG_IDX++;
         micDiagSet('#mdLang', MIC_LANGS[MIC_LANG_IDX] || 'بدون تحديد');
+        micDiagSet('#mdText', 'ماسمعناش صوت لحد دلوقتي، بجرب إعداد لغة تاني.');
         micRestart();
+      } else {
+        micShowUnavailable('ماسمعناش صوت. اتأكد إن المايك مسموح له واتكلم قريب منه.', 'no-speech', 'غير معروف');
       }
     }, 6000);
     if (!quiet) toast('اقرأ بصوتك، والكلام اللي بيتسمع هيظهر تحت');
@@ -2234,8 +2280,15 @@
   }
 
   function toggleMic() {
-    if (ASR.on) { asrStop(); micDiagShow(false); paintMicBtn(); return; }
-    if (MIC.on) { micStop(); micDiagShow(false); paintMicBtn(); return; }
+    if (ASR.on) {
+      asrStop(); micDiagShow(true); micDiagSet('#mdErr', 'متوقف');
+      micDiagSet('#mdText', 'أوقفت المايك. اضغط الزر لتشغيله مجددًا.'); paintMicBtn(); return;
+    }
+    if (MIC.on) {
+      micStop(); micDiagShow(true); micDiagSet('#mdErr', 'متوقف');
+      micDiagSet('#mdText', 'أوقفت المايك. اضغط الزر لتشغيله مجددًا.'); paintMicBtn(); return;
+    }
+    if (R.playing && audio && !audio.paused) { pauseAudio(); wasPaused = true; }
     if (asrEndpoint()) {
       asrStart();
       paintMicBtn();
@@ -3874,6 +3927,7 @@
     };
 
     $('#btnCloseReader').onclick = closeReader;
+    var toolsToggle = $('#btnToolsToggle'); if (toolsToggle) toolsToggle.onclick = toggleReaderTools;
     $('#btnFull').onclick = function () {
       if (R.locked) return;
       applyImmersive(!$('#reader').classList.contains('immersive'));
