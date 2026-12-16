@@ -2058,6 +2058,8 @@
     rec.onerror = function (ev) {
       var code = (ev && ev.error) || 'unknown';
       micDiagSet('#mdErr', code);
+    var mb = document.getElementById('btnMic'); if (mb) mb.classList.remove('listening');
+    if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'network' || code === 'audio-capture') { micStop(); return; }
       if (code === 'language-not-supported' && MIC_LANG_IDX < MIC_LANGS.length - 1) {
         MIC_LANG_IDX++;
         micDiagSet('#mdLang', MIC_LANGS[MIC_LANG_IDX] || 'بدون تحديد');
@@ -2078,6 +2080,7 @@
       return;
     }
     MIC.rec = rec; MIC.on = true;
+  var mb0 = document.getElementById('btnMic'); if (mb0) mb0.classList.add('listening');
     paintMicBtn();
     if (MIC.silentTimer) clearTimeout(MIC.silentTimer);
     MIC.silentTimer = setTimeout(function () {
@@ -2097,6 +2100,7 @@
     MIC.on = false;
     if (MIC.rec) { try { MIC.rec.onend = null; MIC.rec.stop(); } catch (e) {} }
     MIC.rec = null;
+  var mb1 = document.getElementById('btnMic'); if (mb1) mb1.classList.remove('listening');
     paintMicBtn();
   }
 
@@ -4311,4 +4315,46 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+/* ===== owner fix 2026-12-16: font size, pace timer, tap-to-ayah ===== */
+(function () {
+  function fsVal() { var v = parseFloat(localStorage.getItem('wardFont') || '1'); return (v && v > 0.5) ? v : 1; }
+  function applyFs(v) {
+    v = Math.max(0.85, Math.min(1.6, Math.round(v * 100) / 100));
+    try { localStorage.setItem('wardFont', String(v)); } catch (e) {}
+    document.documentElement.style.setProperty('--ward-fs', v);
+  }
+  try { document.documentElement.style.setProperty('--ward-fs', fsVal()); } catch (e) {}
+  // Wire the TWO existing font buttons (#btnFontMinus / #btnFontPlus) directly — no duplicate buttons.
+  var d = document.getElementById('btnFontMinus'), u = document.getElementById('btnFontPlus');
+  if (d) d.addEventListener('click', function () { applyFs(fsVal() - 0.1); });
+  if (u) u.addEventListener('click', function () { applyFs(fsVal() + 0.1); });
+  var timer = null;
+  function paceSec() { var v = parseInt(localStorage.getItem('paceSec') || '40', 10); return (v && v >= 10) ? v : 40; }
+  function paceStop() {
+    if (timer) { clearInterval(timer); timer = null; }
+    var b = document.getElementById('btnPace'); if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); }
+  }
+  function paceStart() {
+    if (timer) return;
+    timer = setInterval(function () {
+      if (!R || !R.ayahs) return;
+      if (R.qi + 1 < R.ayahs.length) { R.qi = R.qi + 1; highlightCurrent(); }
+      else paceStop();
+    }, paceSec() * 1000);
+    var b = document.getElementById('btnPace'); if (b) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
+  }
+  var pb = document.getElementById('btnPace');
+  if (pb) pb.addEventListener('click', function () { if (timer) paceStop(); else paceStart(); });
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t || !t.closest) return;
+    var w = t.closest('.w[data-a], .end[data-a]');
+    if (!w) return;
+    var k = w.getAttribute('data-a');
+    if (!k || !R || !R.ayahs) return;
+    var j = R.ayahs.indexOf(k);
+    if (j >= 0 && j !== R.qi) { R.qi = j; highlightCurrent(); }
+  }, true);
+})();
+
 })();

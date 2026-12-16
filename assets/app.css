@@ -798,3 +798,40 @@ html[data-theme="dark"] .tr-fn-toggle{color:#C6A15B}
 html[data-theme="dark"] .nav-tabs{background:rgba(255,255,255,.05)}
 html[data-theme="dark"] .nav-tab.on{background:#16241E;color:#EBD9A8}
 html[data-theme="dark"] .nav-row{border-color:rgba(255,255,255,.10);background:rgba(255,255,255,.03)}
+
+/* ===== owner fix 2026-12-16: manual first, pace second, mic third ===== */
+.mic-diag{display:none!important}
+html[data-theme="dark"] .ayah-band-path{fill:rgba(235,211,162,.07);stroke:rgba(210,167,92,.55)}
+html[data-theme="dark"] .w.curAyah{color:#FDF9F0}
+body .d-text{font-size:calc(20px * var(--ward-fs,1))!important}
+body .lines .w,body .lines .end{font-size:calc(1em * var(--ward-fs,1))}
+.rbtn.fs{font-size:13px;font-weight:700;letter-spacing:.5px}
+.rbtn.pace.on{background:var(--green-2);color:var(--gold-2)}
+.rbtn.listening{animation:wardPulse 1.5s infinite}
+@keyframes wardPulse{0%{box-shadow:0 0 0 0 rgba(55,161,132,.55)}70%{box-shadow:0 0 0 12px rgba(55,161,132,0)}100%{box-shadow:0 0 0 0 rgba(55,161,132,0)}}
+
+/* owner fix 2026-12-16: keep the switch track & knob crisp in both light and dark modes */
+.field.switch input{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:46px;height:27px;background:rgba(18,35,28,.24);border:1px solid rgba(18,35,28,.28);border-radius:99px;position:relative;cursor:pointer;transition:background .2s ease,border-color .2s ease;flex:0 0 auto}
+.field.switch input::after{content:"";position:absolute;top:2px;left:2px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .2s ease}
+.field.switch input:checked{background:var(--green);border-color:var(--green)}
+.field.switch input:checked::after{transform:translateX(19px)}
+html[data-theme="dark"] .field.switch input{background:rgba(235,211,162,.24)!important;border:1px solid rgba(235,211,162,.45)}
+html[data-theme="dark"] .field.switch input:checked{background:var(--green)!important;border-color:var(--green)}
+
+/* owner fix 2026-12-16: keep «أنصبة اليوم» and last section clear of the fixed bottom nav */
+.view{padding-bottom:calc(140px + var(--sab,0px))}
+body:not(.reader-open){padding-bottom:calc(120px + var(--sab,0px))}
+
+/* owner fix 2026-12-16: reader text was near-invisible in dark mode */
+html[data-theme="dark"] .readmode-body,
+html[data-theme="dark"] .readmode-body .d-text,
+html[data-theme="dark"] .readmode-body .lines,
+html[data-theme="dark"] .readmode-body .lines .w,
+html[data-theme="dark"] .readmode-body .lines .end{color:#EAE2CE}
+html[data-theme="dark"] .readmode-body .lines .w.curAyah{color:#FFFCF4}
+
+/* owner fix 2026-12-16: .line/.w carry #12231C which is invisible on the dark reader */
+html[data-theme="dark"] #reader .line,
+html[data-theme="dark"] #reader .lines .w,
+html[data-theme="dark"] #reader .lines .end{color:#EAE2CE !important}
+html[data-theme="dark"] #reader .lines .w.curAyah{color:#FFFCF4 !important}
