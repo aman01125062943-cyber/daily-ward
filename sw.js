@@ -1,5 +1,5 @@
 /* الورد اليومي — service worker (offline first) */
-var VERSION = 'ward-v2-65';
+var VERSION = 'ward-v2-66';
 var SHELL = VERSION + '-shell';
 var DATA = VERSION + '-data';
 var MEDIA = 'ward-media-v1';

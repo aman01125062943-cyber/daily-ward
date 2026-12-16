@@ -251,6 +251,9 @@ body:not(.reader-open) #reader{display:none !important} /* القارئ بيظه
 .reader.locked .reader-top{padding-top:calc(8px + env(safe-area-inset-top,0px))}
 .reader.locked #btnCloseReader{visibility:hidden;pointer-events:none}
 .reader.locked .reader-bottom{padding-bottom:calc(8px + var(--sab))}
+.reader.mic-toast-visible .mushaf-stage{top:calc(84px + env(safe-area-inset-top,0px))}
+.reader.scrollmode.mic-toast-visible .mushaf-wrap{padding-top:calc(84px + env(safe-area-inset-top,0px))}
+.toast.mic-toast{top:calc(50px + env(safe-area-inset-top,0px));bottom:auto}
 .reader.locked .play{background:var(--gold)}
 .reader.locked .mushaf-wrap{padding:6px 10px 4px}
 .reader.locked .mushaf-stage{inset:6px 10px 4px}
