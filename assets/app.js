@@ -788,7 +788,9 @@
         '<span class="p-state ' + chip + '">' + state + '</span>';
       el.onclick = function () {
         if (!open) { showLockedInfo(pr, at, idx, juz); return; }
-        openReader(juz, idx, w.date);
+        settings.manualJuz = null;
+        saveSettings();
+        openReader(cycleJuz, idx, w.date);
       };
       host.appendChild(el);
     });
@@ -832,7 +834,9 @@
         '<span class="ps-s">' + (done ? 'تم' : (open ? 'مفتوح' : 'مقفول')) + '</span>';
       el.onclick = function () {
         if (!open) { showLockedInfo(pr, at, idx, juz); return; }
-        openReader(juz, idx, w.date);
+        settings.manualJuz = null;
+        saveSettings();
+        openReader(daySpan(w.date).from, idx, w.date);
       };
       host.appendChild(el);
     });
@@ -858,6 +862,20 @@
 
   /* ---------------- reader ---------------- */
   var R = { juz: null, portion: null, pages: [], idx: 0, ayahs: [], qi: 0, locked: false, maxIdx: 0 };
+  var lastManualScrollAt = 0, manualScrollIntentUntil = 0;
+
+  function showReturnToAyah(show) {
+    var button = $('#returnToAyah');
+    if (!button) return;
+    setH(button, !show);
+    button.setAttribute('aria-hidden', show ? 'false' : 'true');
+  }
+  function isAyahVisible(k) {
+    var wrap = $('#mushafWrap'), el = k ? wordsOf(k)[0] : null;
+    if (!wrap || !el) return true;
+    var wr = wrap.getBoundingClientRect(), r = el.getBoundingClientRect();
+    return r.bottom > wr.top + 20 && r.top < wr.bottom - 20;
+  }
 
   /* ---------------- immersive reading (hide the bars) ---------------- */
   var floatTimer = null;
@@ -1010,6 +1028,8 @@
 
   function openReader(juz, portion, wardDate, opts) {
     opts = opts || {};
+    lastManualScrollAt = 0;
+    showReturnToAyah(false);
     R.autoEntry = !!opts.autoEntry;
     R.juz = juz; R.portion = portion; R.idx = 0; R.maxIdx = 0; R.qi = 0;
     var pt = $('#playerTime');
@@ -1215,6 +1235,11 @@
     var wrap = $('#mushafWrap');
     var el = k ? wordsOf(k)[0] : null;
     if (!wrap || !el) return;
+    if (Date.now() - lastManualScrollAt < 6000) {
+      showReturnToAyah(!isAyahVisible(k));
+      return;
+    }
+    showReturnToAyah(false);
     var wr = wrap.getBoundingClientRect(), r = el.getBoundingClientRect();
     if (r.top >= wr.top + 20 && r.bottom <= wr.bottom - 20) return;
     try { wrap.scrollTo({ top: wrap.scrollTop + (r.top - wr.top) - wr.height * 0.25, behavior: 'smooth' }); }
@@ -4178,6 +4203,28 @@
 
     /* swipe + keyboard on the mushaf */
     var wrap = $('#mushafWrap'), sx = 0, sy = 0, tracking = false;
+    var returnBtn = $('#returnToAyah');
+    if (returnBtn) returnBtn.onclick = function () {
+      lastManualScrollAt = 0;
+      showReturnToAyah(false);
+      scrollAyahIntoView(R.ayahs && R.ayahs[R.qi]);
+    };
+    var observedScrollTop = wrap.scrollTop;
+    function markScrollIntent() { manualScrollIntentUntil = Date.now() + 1200; }
+    wrap.addEventListener('wheel', markScrollIntent, { passive: true });
+    wrap.addEventListener('touchmove', markScrollIntent, { passive: true });
+    wrap.addEventListener('pointerdown', function (e) {
+      var r = wrap.getBoundingClientRect();
+      if (e.clientX <= r.left + 18 || e.clientX >= r.right - 18) markScrollIntent();
+    }, { passive: true });
+    wrap.addEventListener('scroll', function () {
+      var nowTop = wrap.scrollTop;
+      if (Math.abs(nowTop - observedScrollTop) > 1 && Date.now() <= manualScrollIntentUntil) {
+        lastManualScrollAt = Date.now();
+        if ((R.playing || WM.running) && !isAyahVisible(R.ayahs && R.ayahs[R.qi])) showReturnToAyah(true);
+      }
+      observedScrollTop = nowTop;
+    }, { passive: true });
     wrap.addEventListener('touchstart', function (e) {
       if (e.touches.length !== 1) return;
       sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true;
